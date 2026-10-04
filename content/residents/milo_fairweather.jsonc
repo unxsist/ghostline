@@ -1,0 +1,85 @@
+// Milo Fairweather: Intern (Month 14 of 3). Unpaid. Nobody knows his name. Sent everywhere.
+// Knows Ostrova's door (chamomile at midnight) and the server door (drops off Pim's Volt).
+// Has been living behind shelf F in the archive since his flat was implant-locked.
+// Links: Agnes (samosas), Bettina (errands), Pim (Volt), Vera (chamomile), Corwin (the peacock mask).
+{
+  "id": "milo_fairweather",
+  "name": "Milo Fairweather",
+  "role": "staff",
+  "title": "Intern (Month 14 of 3)",
+  "implant": true,
+  "will": 10,
+  "armed": false,
+  "look": { "skin": 1, "hair": 1, "hair_color": 5, "outfit": 0, "accent": 3, "build": 0 },
+  "start": "open_office",
+  "schedule": [
+    { "at": "22:00", "room": "open_office", "do": "work" },
+    { "at": "22:30", "room": "open_office", "do": "talk", "with": "bettina_arroyo" },
+    { "at": "22:45", "room": "server", "do": "talk", "with": "pim_hartono" },
+    { "at": "23:30", "room": "archive", "do": "work" },
+    { "at": "00:00", "room": "exec_b", "do": "talk", "with": "vera_ostrova" },
+    { "at": "00:40", "room": "ring", "do": "wander" },
+    { "at": "01:00", "room": "director", "do": "talk", "with": "corwin_bellamy" },
+    { "at": "01:30", "room": "open_office", "do": "work" },
+    { "at": "02:45", "room": "archive", "do": "sleep" },
+    { "at": "04:15", "room": "lobby", "do": "talk", "with": "agnes_pillai" }
+  ],
+  "barks": {
+    "idle": [
+      "Month fourteen. Of three. It's fine. It's a growth opportunity.",
+      "Left-handed keycard. Left-handed keycard. Is that a real thing? Don't answer. I'll find out by failing.",
+      "Everyone calls me Intern. One time Mr. Bellamy called me Mike. I was so happy.",
+      "Chamomile for Dr. Ostrova, Volt for Pim, peacock for Mr. Bellamy, nothing for Milo.",
+      "I'm not sleeping. I'm resting my professionalism."
+    ],
+    "gap": [
+      "Did I just do an errand I don't remember? That's my best one yet.",
+      "Where am I? Oh no. Am I fired? Can you fire someone who isn't paid?",
+      "I had a whole minute I didn't have. Wow. Okay. Okay!"
+    ],
+    "suspicious": [
+      "Are you... okay? You're doing a face.",
+      "Um. Should you be here? I'm asking for me. I don't know if I should be here.",
+      "I'm going to tell someone. I don't know who. Someone with a lanyard."
+    ],
+    "deflect": [
+      "Errand! Errand. Very important errand. Confidential. Intern stuff.",
+      "Mr. Bellamy sent me. He sends me everywhere. I'm basically a courier with feelings.",
+      "Sorry, sorry, I'm lost. I'm always lost. It's my brand."
+    ],
+    "alarm": [
+      "Is this a drill? It's not a drill. It's never a drill when I'm here.",
+      "I'm not paid enough for this! I'm not paid!"
+    ]
+  },
+  "thoughts": [
+    { "text": "Dr. Ostrova's door is 7919. She said it's the thousandth prime. She said it like a threat.", "fact": "code_exec_b" },
+    { "text": "Pim gave me the server door so I can drop off his Volt: 0451. He said it was a joke. I laughed so he'd keep liking me.", "fact": "code_server" },
+    { "text": "If anyone finds the sleeping bag behind shelf F, it's a... filing system. For me. Ever since the Residency lock on 31-118." },
+    { "text": "Mr. Bellamy asked me to sanity-check his speech. 'Synergy' nine times. One of them is in the title." },
+    { "text": "Agnes looked white as paper. The chief said no errands to the lobby tonight. The lobby is my favourite errand.", "after": "22:10" }
+  ],
+  "messages": [
+    {
+      "from": "C. Bellamy",
+      "subject": "TONIGHT'S ERRANDS",
+      "body": "INTERN. 1) Mask: Archive, box GALA - FRAGILE - EXEC. Director's suite by 01:00. Do NOT try it on. 2) Chamomile to Dr. Ostrova, midnight. 3) Find out who keeps writing on my yogurt. -- C.B."
+    },
+    {
+      "from": "Lantern Residency Services",
+      "subject": "Your residence is implant-locked",
+      "body": "Unit 31-118 is implant-locked due to arrears. To restore access, please pay 4,212.00 or contact a human (unavailable). We value you as a resident. Sorensen-Vale. Live Higher."
+    },
+    {
+      "from": "Agnes",
+      "subject": "fridge",
+      "body": "Samosas, top shelf, behind the yogurt with Mr. Bellamy's name on it. Eat them, don't argue. You're not dead, love, you're just on nights. -- A."
+    },
+    {
+      "from": "Mom",
+      "subject": "(no subject)",
+      "body": "are they paying you yet sweetheart"
+    }
+  ],
+  "secret": "He has been living behind shelf F in the archive since his flat was implant-locked for unpaid rent."
+}

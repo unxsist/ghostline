@@ -1,0 +1,84 @@
+// Tomas Varga: night custodian, Floors 97-99. Ex-harbour ferry engineer; lost the job to NAIAD's
+// automation, then the harbour drowned when NAIAD was killed (by Harrow, though he doesn't know it).
+// Knows the security code (learned it "off the beeps"). Cleans Security 01:00-01:25 while the chief is in.
+// Links: Agnes (03:00 thermos), Lou (both from the lower floors; she's in the Choir), Chief Vasko.
+{
+  "id": "tomas_varga",
+  "name": "Tomas Varga",
+  "role": "janitor",
+  "title": "Night Custodian, Floors 97-99",
+  "implant": true,
+  "will": 20,
+  "armed": false,
+  "look": { "skin": 1, "hair": 5, "hair_color": 3, "outfit": 3, "accent": 1, "build": 2 },
+  "start": "janitor",
+  "schedule": [
+    { "at": "22:00", "room": "janitor", "do": "work" },
+    { "at": "22:40", "room": "lobby", "do": "clean" },
+    { "at": "23:10", "room": "ring", "do": "clean" },
+    { "at": "23:40", "room": "washroom", "do": "clean" },
+    { "at": "00:10", "room": "meeting", "do": "clean" },
+    { "at": "00:40", "room": "director", "do": "clean" },
+    { "at": "00:55", "room": "security", "do": "clean" },
+    { "at": "01:30", "room": "janitor", "do": "smoke" },
+    { "at": "02:00", "room": "stairwell", "do": "talk", "with": "lourdes_ibarra" },
+    { "at": "02:25", "room": "open_office", "do": "clean" },
+    { "at": "02:45", "room": "break_room", "do": "talk", "with": "agnes_pillai" },
+    { "at": "03:25", "room": "archive", "do": "clean" },
+    { "at": "03:55", "room": "ring", "do": "clean" },
+    { "at": "04:30", "room": "janitor", "do": "sleep" }
+  ],
+  "barks": {
+    "idle": [
+      "Marble. Why marble. Nobody upstairs has ever looked down.",
+      "Night Owl with Benny Raft... Benny, the caller from 12 has a point.",
+      "Somebody's put gum in the fern again. Executives. Gum in a fern.",
+      "Eleven years on this floor. The floor's done better out of it than me.",
+      "Mind the wet. It's not a suggestion."
+    ],
+    "gap": [
+      "How'd my mop get over there without me?",
+      "Lost a bit of time. Happened on the old ferries, too. Fog gets in.",
+      "I was somewhere. My hands were doing something. I don't like my hands doing things without me."
+    ],
+    "suspicious": [
+      "You don't belong on this side of the glass, friend.",
+      "That's not right. A floor talks, if you listen. This one's saying something's not right.",
+      "Seen that walk before. Not on you."
+    ],
+    "deflect": [
+      "Just the janitor. Nobody looks at the janitor, so don't start.",
+      "Spill. Always a spill somewhere. Excuse me.",
+      "Chief knows I'm here. Chief knows everything. Ask her."
+    ],
+    "alarm": [
+      "Not my mess. Not my mess. I'm going back to the closet.",
+      "Everybody down! Or up! Somebody tell me which!"
+    ]
+  },
+  "thoughts": [
+    { "text": "Chief makes me wait outside Security till she's off the phone, so I learned her door off the beeps. 7316. Beeps don't lie.", "fact": "code_security" },
+    { "text": "Third time this year they call me up for 'a spill' in the lobby. This spill had shoes.", "after": "22:40" },
+    { "text": "Ferries ran fine with men on them. Then the harbour went clever. Then somebody killed the clever and the Low Wards went under. Nobody asked the men back." },
+    { "text": "Lou says the Choir says the building wakes up tonight. Eleven years I've cleaned it. If it was going to wake up, it'd have done it when Bellamy sang in the washroom.", "fact": "choir" },
+    { "text": "Three years ago I went up to the gala in a borrowed suit and a heron mask. Nobody looked twice. Masks up there aren't for hiding. They're for not having to look at each other." }
+  ],
+  "messages": [
+    {
+      "from": "Facilities Dispatch",
+      "subject": "URGENT: Lobby, 22:40",
+      "body": "Varga. Lobby, 22:40. Spill. Bring the enzyme. Do not discuss the spill. The spill is not a topic. -- LSS, on behalf of the Office of the Director"
+    },
+    {
+      "from": "Night Owl with Benny Raft",
+      "subject": "You're on the list!",
+      "body": "Thanks for calling in, Tomas from Floor 18! Your topic 'Why do the rich need marble' is on the list for Thursday. Keep it clean, keep it short, keep listening. Night Owl: we're up so you're not alone."
+    },
+    {
+      "from": "Port Ossian Harbour Authority",
+      "subject": "Your claim (Ferry Route 7)",
+      "body": "Your claim relating to the automation of Harbour Ferry Route 7 and the subsequent NAIAD incident has been held in abeyance for 2 years. To restart your claim, describe in under 50 words what you lost."
+    }
+  ],
+  "secret": "Three years ago he crashed the gala in a borrowed suit and a heron mask, and nobody noticed."
+}

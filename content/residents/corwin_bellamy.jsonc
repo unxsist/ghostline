@@ -1,0 +1,89 @@
+// Corwin Bellamy: VP, Occupant Experience. Exec A. The face of OREAD's "concierge" program.
+// Reads everyone's mail through OREAD's engagement analytics; sold Ostrova's tip (the "fire inspector")
+// to Director Vale for a seat at the dawn ceremony. His office is the only way into the washroom.
+// Leaves for the gala at 04:00. Links: Vera (refuses to sign), Bettina (his analyst), Milo (errands).
+{
+  "id": "corwin_bellamy",
+  "name": "Corwin Bellamy",
+  "role": "exec",
+  "title": "VP, Occupant Experience",
+  "implant": true,
+  "will": 50,
+  "armed": false,
+  "look": { "skin": 0, "hair": 1, "hair_color": 1, "outfit": 1, "accent": 4, "build": 0 },
+  "start": "exec_a",
+  "schedule": [
+    { "at": "22:00", "room": "exec_a", "do": "work" },
+    { "at": "22:30", "room": "washroom", "do": "wander" },
+    { "at": "22:50", "room": "exec_a", "do": "work" },
+    { "at": "23:30", "room": "meeting", "do": "talk", "with": "vera_ostrova" },
+    { "at": "00:00", "room": "exec_a", "do": "work" },
+    { "at": "01:00", "room": "director", "do": "talk", "with": "milo_fairweather" },
+    { "at": "01:30", "room": "director", "do": "work" },
+    { "at": "02:00", "room": "meeting", "do": "meeting" },
+    { "at": "02:30", "room": "open_office", "do": "talk", "with": "bettina_arroyo" },
+    { "at": "03:05", "room": "break_room", "do": "coffee" },
+    { "at": "03:35", "room": "washroom", "do": "wander" },
+    { "at": "04:10", "room": "lobby", "do": "leave" }
+  ],
+  "barks": {
+    "idle": [
+      "Tonight, the Lantern learns to listen. No. Tonight, the Lantern listens. Shorter. Konrad likes short.",
+      "Quick sync, anyone? No? Great energy. Love that.",
+      "Nineteen months of renovation. I have met every bladder on this floor personally.",
+      "Synergy isn't a dirty word. It's two words, if you think about it.",
+      "Live higher. Live higher. Live higher. Make it land."
+    ],
+    "gap": [
+      "Was I... presenting? Was there a deck?",
+      "Lost the thread there. Probably jet lag. I haven't been anywhere, but probably jet lag.",
+      "Why do I taste the break room?"
+    ],
+    "suspicious": [
+      "Sorry, who do you report to?",
+      "This isn't your floor. I'd know. I know everyone's floor.",
+      "I'm going to flag that. I flag things. It's practically my title."
+    ],
+    "deflect": [
+      "Just doing a walk-and-think. Very old-school.",
+      "Can't talk, pre-gala. You understand. Or you will, at your level.",
+      "Let's take this offline. Offline meaning never."
+    ],
+    "alarm": [
+      "Not tonight! It cannot be tonight! I have a peacock!",
+      "Someone call Konrad. Not me. Someone."
+    ]
+  },
+  "thoughts": [
+    { "text": "OREAD reads everyone's mail for 'sentiment'. I read OREAD's digests. So I read everyone's mail. I read everything. It's my job.", "fact": "oread_project" },
+    { "text": "Ostrova booked a 'fire inspector' for gala night and thought nobody reads the countersign. I gave Konrad the time and the name. In return, a seat at his left at First Light. That's not betrayal. That's alignment.", "fact": "bellamy_sold_tip" },
+    { "text": "Whatever happened in the lobby, I wasn't looking. If you look, you're a witness, and witnesses don't get seats at dawn.", "after": "22:05" },
+    { "text": "At five the Sabbath Lock comes off and OREAD can write to every lace in the building, not just read. I'll be standing next to the man who presses the button. I grew up on 41.", "fact": "first_light" },
+    { "text": "The mask cost more than my first car. It's a peacock. If anyone at the Chorus asks, it's ironic. Konrad said don't wear the peacock. Konrad will understand once he sees it." }
+  ],
+  "messages": [
+    {
+      "from": "Konrad Vale",
+      "subject": "re: our inspector",
+      "body": "Corwin. Thank you for the information regarding tonight's inspector. It will be handled. You will sit at my left at First Light. Do not wear the peacock. -- K.V.",
+      "fact": "bellamy_sold_tip"
+    },
+    {
+      "from": "OREAD Advisory (Weekly Digest)",
+      "subject": "Your engagement digest",
+      "body": "This week, 3 colleagues mentioned you in private correspondence. Aggregate sentiment: tolerated. Suggested action: none. This digest was prepared with care by OREAD, your Lantern Concierge, which reads every lace so you don't have to. Live Higher.",
+      "fact": "oread_project"
+    },
+    {
+      "from": "Plumage Atelier (Floor 88)",
+      "subject": "Your mask has shipped",
+      "body": "Thank you for choosing the Peacock (Sovereign edition). Our artisans regret that the eyes do not open. Most clients find they do not need to see."
+    },
+    {
+      "from": "Dr. Vera Ostrova",
+      "subject": "re: Quick sync!! :)",
+      "body": "Corwin. I will not sign the safety certificate. Stop sending me invitations titled 'Quick sync!!'. There is nothing quick about a mind. -- V.O."
+    }
+  ],
+  "secret": "He read Dr. Ostrova's mail through OREAD's analytics and sold her secret to the Director for a seat at the dawn ceremony."
+}

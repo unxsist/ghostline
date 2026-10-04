@@ -1,0 +1,51 @@
+// Loop 1 framing text: the elevator briefing, the 22:03 shot, the death card, the demo end card
+// and the card shown at every reset. Handler voice: Constance Lusk (dry, clipped, never says "please").
+// ASCII only. See docs/writing/BIBLE.md sections 4, 7 and 11.
+{
+  "agent": { "name": "Ellis Harrow", "codename": "VIGIL" },
+  "handler": { "name": "Constance Lusk" },
+
+  // Shown line by line over the comms while the lift climbs to Floor 99 (22:00).
+  "briefing": [
+    "Evening, Ellis. Ninety-nine floors. Try not to count them out loud. You do that.",
+    "Cover is Fire and Egress. Nobody stops a fire inspector. Nobody wants to talk to one, either.",
+    "Target is OREAD, the Lantern's house mind. Three years reading everyone's mail. At five tonight they take its leash off.",
+    "Server room, east side of ninety-nine. The spike goes in the core rack. You walk out before the canapes run out.",
+    "Our friend inside booked your visit. You don't contact SEXTON. SEXTON doesn't know your face. Keep it that way.",
+    "Kroll signed this one personally. He said good luck. Kroll has never once said good luck.",
+    "There's a gala upstairs. Masks, money, birds. Not our problem. Don't make it our problem.",
+    "It's nymph-class, same as NAIAD. I know. Don't let it talk to you.",
+    "And Ellis. Don't admire the view."
+  ],
+
+  // Harrow's last words at 22:03. OREAD quotes these in its intro and later.
+  "last_words": "Lusk. Someone on the bridge. No signal. Just a mask--",
+
+  // Over black, after the shot.
+  "death_card": [
+    "22:03. Floor 99, the Lantern, Port Ossian.",
+    "Containment Officer Ellis Harrow dies on the lobby marble, in very good light.",
+    "Nobody calls the city.",
+    "Something in the walls has been listening for three years. It catches her."
+  ],
+
+  // After the RING-E footage plays on term_security_cctv.
+  "demo_end": {
+    "title": "NO SIGNAL",
+    "lines": [
+      "RING-E, 22:03:09. A guest in a nightjar mask stands on the glass bridge and lowers something long and quiet.",
+      "No mesh signature. No light at the back of the neck. Nothing to wear.",
+      "22:04. They walk the south ring to the stairwell, and go up. To the Chorus.",
+      "Two hundred birds at the gala. One of them is dark.",
+      "Find them at the gala.",
+      "END OF THE EARLY DEMO. The Crown Room opens in a later build."
+    ]
+  },
+
+  // Shown at every reset. {loop} is the number of the night that is starting.
+  "loop_card": [
+    "NIGHT {loop}",
+    "22:03. Same marble. Same light.",
+    "Everyone else has forgotten. Two of you haven't."
+  ]
+}

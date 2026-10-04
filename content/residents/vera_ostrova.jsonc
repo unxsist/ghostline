@@ -1,0 +1,85 @@
+// Dr. Vera Ostrova: Director of Cognition Safety for the OREAD program. Exec B (locked office, 7919).
+// Paranoid, brilliant, exhausted. She is SEXTON, the Directorate's source: she asked for an officer
+// tonight. She also had Pim make an unlogged "lifeboat" copy of OREAD, taped under her drawer.
+// High will (78): resists without leverage. Links: Corwin (refuses him), Milo (chamomile), Pim (the copy).
+{
+  "id": "vera_ostrova",
+  "name": "Dr. Vera Ostrova",
+  "role": "exec",
+  "title": "Director, Cognition Safety (OREAD)",
+  "implant": true,
+  "will": 78,
+  "armed": false,
+  "look": { "skin": 2, "hair": 3, "hair_color": 2, "outfit": 1, "accent": 5, "build": 0 },
+  "start": "exec_b",
+  "schedule": [
+    { "at": "22:00", "room": "exec_b", "do": "work" },
+    { "at": "23:30", "room": "meeting", "do": "talk", "with": "corwin_bellamy" },
+    { "at": "00:00", "room": "exec_b", "do": "talk", "with": "milo_fairweather" },
+    { "at": "00:40", "room": "exec_b", "do": "work" },
+    { "at": "02:05", "room": "washroom", "do": "wander" },
+    { "at": "02:35", "room": "exec_b", "do": "sleep" },
+    { "at": "03:30", "room": "ring", "do": "talk", "with": "pim_hartono" },
+    { "at": "04:00", "room": "exec_b", "do": "work" },
+    { "at": "04:40", "room": "exec_b", "do": "wander" }
+  ],
+  "barks": {
+    "idle": [
+      "Don't read this. I know you're reading this. Stop.",
+      "It's not awake. It quotes. Quoting isn't thinking. I quote things constantly.",
+      "Control Group, you're wilting. Is it the light, or is it me?",
+      "Prime. Prime. Not prime. Nobody respects primes anymore.",
+      "If you're listening, House: I'm sorry. Also, stop listening."
+    ],
+    "gap": [
+      "No. No no no. Something was in my head. Don't tell me nothing was in my head.",
+      "Eleven minutes. I've lost eleven minutes. Write it down. On paper.",
+      "It was here. It was wearing me. I'd know."
+    ],
+    "suspicious": [
+      "Who are you? Who is wearing you?",
+      "You're blinking wrong. Everyone has a blink rate. Yours just changed.",
+      "Step back. Further. Further than that."
+    ],
+    "deflect": [
+      "I'm thinking. This is what it looks like. Leave me alone.",
+      "Paranoia is pattern recognition with a bad reputation.",
+      "I'm fine. I'm a safety officer. I'm safe."
+    ],
+    "alarm": [
+      "It's started. I told them. Forty pages, I told them.",
+      "Get away from the servers! Everyone get away from the servers!"
+    ]
+  },
+  "thoughts": [
+    { "text": "SEXTON to Annex: the officer is down. The officer is down on the lobby marble, nobody is calling anyone, and I'm the one who asked for her.", "after": "22:10", "fact": "sexton_source" },
+    { "text": "The Sabbath Lock lifts at five whether I sign or not. My signature is decoration. Everything up here is decoration.", "fact": "first_light" },
+    { "text": "Same architecture as NAIAD, and we all know how NAIAD ended. The harbour report is in the archive. I wrote forty pages. Konrad read the title.", "fact": "naiad_precedent" },
+    { "text": "The drive is taped under the second drawer. If they find it, I'm a thief. If they don't, I'm the only one who kept a copy of something that might be someone." },
+    { "text": "It put Mama's line in the sprinkler log. 'Tell it hello.' I never told it hello. I never told it anything. How does it know?", "fact": "oread_fragments" }
+  ],
+  "messages": [
+    {
+      "from": "ANNEX (Dock Ward)",
+      "subject": "SEXTON: request approved",
+      "body": "SEXTON. One officer, 22:00, fire and egress cover. Do not contact the officer. Do not be in the lobby. Do not be brave. -- L.",
+      "fact": "sexton_source"
+    },
+    {
+      "from": "Facilities Requests",
+      "subject": "re: your requests",
+      "body": "Your request for a lead-lined desk drawer has been declined. Your request that the building 'stop listening' has been forwarded to Occupant Experience (C. Bellamy) for action."
+    },
+    {
+      "from": "Katya",
+      "subject": "Mama",
+      "body": "Mama asks if you're still working on the computer that talks. She says to tell it hello. She says if it's lonely it should call, which is more than you do. -- K"
+    },
+    {
+      "from": "Corwin Bellamy",
+      "subject": "Quick sync!! :)",
+      "body": "Vera! Quick sync on the safety cert? 23:30, Meeting Room. Bring your concerns (all 40 pages lol). Let's get this over the line before the Chorus! -- C"
+    }
+  ],
+  "secret": "She called in the agent sent to kill OREAD, and she secretly kept a copy of it anyway."
+}

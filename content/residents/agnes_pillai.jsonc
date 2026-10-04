@@ -1,0 +1,87 @@
+// Agnes Pillai: night receptionist, Floor 99 lobby. The player's first host at 22:03.
+// Nine years on nights. Talks to the building. Links: Milo (feeds him), Tomas (03:00 thermos),
+// Bettina (washroom gossip), Lou (lobby chat), Desmond (he waves every night; tonight he didn't).
+{
+  "id": "agnes_pillai",
+  "name": "Agnes Pillai",
+  "role": "staff",
+  "title": "Night Receptionist",
+  "implant": true,
+  "will": 15,
+  "armed": false,
+  "look": { "skin": 3, "hair": 2, "hair_color": 4, "outfit": 0, "accent": 2, "build": 1 },
+  "start": "lobby",
+  "schedule": [
+    { "at": "22:00", "room": "lobby", "do": "work" },
+    { "at": "23:05", "room": "break_room", "do": "coffee" },
+    { "at": "23:50", "room": "lobby", "do": "work" },
+    { "at": "00:55", "room": "washroom", "do": "talk", "with": "bettina_arroyo" },
+    { "at": "01:35", "room": "lobby", "do": "talk", "with": "lourdes_ibarra" },
+    { "at": "02:00", "room": "lobby", "do": "work" },
+    { "at": "02:45", "room": "break_room", "do": "talk", "with": "tomas_varga" },
+    { "at": "03:25", "room": "lobby", "do": "work" },
+    { "at": "04:00", "room": "lobby", "do": "sleep" },
+    { "at": "04:15", "room": "lobby", "do": "talk", "with": "milo_fairweather" }
+  ],
+  "barks": {
+    "idle": [
+      "Evening, House. Lights to seventy, please. Thank you.",
+      "You're not dead, love, you're just on nights.",
+      "Sorensen-Vale, Floor Ninety-Nine, Agnes speaking, how can I-- oh. Hung up.",
+      "Seven across, 'kept in the dark', six letters. Not 'unlaced'. Unlaced is seven.",
+      "Hold the lift! ...No, don't. Nobody's coming.",
+      "Nine years, same marble. They polish it like it's going somewhere."
+    ],
+    "gap": [
+      "Where's my desk? Who moved me away from my desk?",
+      "I've lost ten minutes. You don't lose ten minutes at my age. They lose you.",
+      "Did I say something? I feel like I said something.",
+      "Oh. Oh, my feet are somewhere else."
+    ],
+    "suspicious": [
+      "Excuse me, are you meant to be on ninety-nine?",
+      "That's not how you walk. I know how everyone walks.",
+      "Something's off. I'm writing it in the book."
+    ],
+    "deflect": [
+      "Just stretching my legs, love. Nine years in that chair.",
+      "Front of House business. Don't you worry.",
+      "I'm fine. I'm on nights. Nobody's fine on nights."
+    ],
+    "alarm": [
+      "Security! Security to the-- oh, they're already here. Of course they are.",
+      "I'm calling it in! I'm calling it in! Who do I call it in to?"
+    ]
+  },
+  "thoughts": [
+    { "text": "The fire inspector. The ten o'clock fire inspector. I printed her badge. She's on my marble and she isn't getting up, and it sounded like someone closing a book.", "after": "22:03" },
+    { "text": "Dr. Ostrova booked her and Mr. Bellamy countersigned. Mr. Bellamy never signs anything after six. He signed this at five past eight.", "fact": "inspector_cover" },
+    { "text": "Desmond does the bridge at two minutes to ten, every night, and waves. Tonight he didn't. Tonight there was only a guest up there in a bird mask, and I was going to say something. I was going to say something.", "after": "22:03" },
+    { "text": "Codes rotated for the gala and for once they didn't send me a copy. One latte, one keypad, one intern, one time. The Director's office has them. The Director's office has everything." },
+    { "text": "Every night I say evening, House, and every morning, good morning, House. Nine years. It's never once answered. Neither does Mum, when it's about money." }
+  ],
+  "messages": [
+    {
+      "from": "Mum (Floor 12)",
+      "subject": "the gala",
+      "body": "Saw the gala on the ticker. Are you going up? Wear the green. Cousin Shanthi says the Head of Front of House gets a plus-one. Has the lift on 12 been fixed: not yet. Has the landlord called: yes. Love, Mum. P.S. Wear the green."
+    },
+    {
+      "from": "Desmond Pike",
+      "subject": "favour",
+      "body": "Agnes, chief moved my break to 21:55 tonight. She never moves my break. If anyone asks why nobody was on the bridge at ten, tell them I was on the bridge. Don't ask me why. I didn't ask her.",
+      "fact": "guard_moved_break"
+    },
+    {
+      "from": "Milo (intern)",
+      "subject": "re: samosas",
+      "body": "Thank you for the samosas. Please don't tell anyone where I sleep. I don't sleep anywhere. I sleep at home. Which is not the archive. -- M"
+    },
+    {
+      "from": "HR Self-Service",
+      "subject": "Day Shift Application (attempt 5)",
+      "body": "Thank you for applying for Day Reception, Floor 99. After careful consideration we have decided to keep you where you are valued most: at night. This decision was made by a person. Sorensen-Vale. Live Higher."
+    }
+  ],
+  "secret": "She tells her mother she is Head of Front of House; she has been turned down for the day shift five times."
+}

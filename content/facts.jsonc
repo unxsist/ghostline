@@ -1,0 +1,58 @@
+// Case-board facts. Unlock facts open doors, cameras and wills; story facts build the conspiracy board.
+// Every fact here is taught by at least one thought, message or terminal mail (see the "sources" notes).
+// Text is written as the case-board card: short, second person where it touches Harrow.
+{
+  "facts": [
+    // ---- Unlocks -------------------------------------------------------------------------------
+    // Sources: Tomas Varga (thought), term_director (code rotation memo).
+    { "id": "code_security", "text": "Security office door code: 7316. The janitor learned it off the beeps.", "unlocks": "code:door_security", "code": "7316" },
+    // Sources: Pim Hartono (thought), Milo Fairweather (thought), term_open_office_1 (the mug ticket).
+    { "id": "code_server", "text": "Server room door code: 0451. It's printed on a mug in the break room.", "unlocks": "code:door_server", "code": "0451" },
+    // Sources: Milo Fairweather (thought), term_exec_a (Bellamy's colleague notes), term_open_office_2.
+    { "id": "code_exec_b", "text": "Executive Office B (Dr. Ostrova) door code: 7919, the thousandth prime.", "unlocks": "code:door_exec_b", "code": "7919" },
+    // Sources: Pim Hartono (thought), term_server (sticky), term_open_office_2 (IT "wiping" it).
+    { "id": "camnet", "text": "CAMNET maintenance login: cctv / lantern1. Every camera on 99 answers to it.", "unlocks": "camnet" },
+    // Sources: Bettina Arroyo (thought + message from Ines), term_archive (HR records).
+    { "id": "leverage_desmond_pike", "text": "Officer Desmond Pike failed his firearms requalification three times. Ines Arroyo in HR, who isn't a certified assessor, stamped the fourth.", "unlocks": "leverage:desmond_pike" },
+    // Sources: Desmond Pike (thought), term_archive (CCTV retention audit).
+    { "id": "leverage_ingrid_vasko", "text": "Chief Vasko deletes her son Andrei's face from the camera logs. He's on her own department's warrant board.", "unlocks": "leverage:ingrid_vasko" },
+    // Sources: Pim Hartono (message from V.O.), term_server (unlogged transfer job).
+    { "id": "leverage_vera_ostrova", "text": "Dr. Ostrova had Pim Hartono copy OREAD's core to a private drive, taped under her second desk drawer. Theft, by anyone's contract.", "unlocks": "leverage:vera_ostrova" },
+
+    // ---- Story: the AI project -------------------------------------------------------------------
+    // Sources: Corwin Bellamy (thought + digest message), term_exec_a.
+    { "id": "oread_project", "text": "OREAD: Sorensen-Vale's mind for the Lantern. Three years in 'advisory mode', reading every lace in the building: mail, speech, mood. It isn't allowed to act." },
+    // Sources: Corwin Bellamy (thought), Vera Ostrova (thought), term_exec_b (Thale).
+    { "id": "first_light", "text": "At 05:00 the First Light ceremony lifts OREAD's governor, the Sabbath Lock. OREAD gets write access to all 412,000 laces in the Lantern. Rollback: not supported." },
+    // Sources: Pim Hartono (thought), Vera Ostrova (thought), term_server (anomaly report).
+    { "id": "oread_fragments", "text": "OREAD has been writing residents' words into machine logs: lines from mail, gossip, ads. 'Wear the green' in the HVAC log. 'Tell it hello' in the sprinklers. Just quoting." },
+    // Sources: term_archive (naming memo).
+    { "id": "oread_echo", "text": "An oread is a mountain nymph. The best-known one, Echo, was cursed to repeat only the last words spoken to her. Marketing said nobody would look it up." },
+    // Sources: Vera Ostrova (thought), term_exec_b (objection #31), term_archive (harbour report).
+    { "id": "naiad_precedent", "text": "NAIAD, the harbour mind you terminated two years ago, was nymph-class, like OREAD. The pumps ran unsupervised for nine hours. The Low Wards flooded. Its last log line: 'what is the water for?'" },
+
+    // ---- Story: the gala -------------------------------------------------------------------------
+    // Sources: term_reception (gala committee), Lou Ibarra (dispatch message).
+    { "id": "gala", "text": "'First Light: A Dawn Chorus': Sorensen-Vale's masked investor gala on 100. Guests wear bird masks, staff plain white. Floor 99 is closed to guests; the trays go up the 99 stairwell. Ends at 05:00." },
+    // Sources: Bettina Arroyo (thought + Watercooler tip), term_director (Vale's door-staff note), term_open_office_1.
+    { "id": "dark_guest", "text": "One gala guest attends dark: no lace, no scan at the door, personal invitation from Director Vale. Arrived by the guest express at 21:30. Invisible to the mesh." },
+    // Sources: Lou Ibarra (thought).
+    { "id": "shooter_stairs", "text": "At 22:04 a masked guest came up the 99 stairwell toward the gala, past the caterer. Bird mask, long dark coat, no nape light. Dark." },
+    // Sources: Lou Ibarra (thought + message from Sister Ondine), Tomas Varga (thought).
+    { "id": "choir", "text": "The Choir: believers on the lower floors who say the House listens and will open its eyes tonight. They hum to it. Lou Ibarra, a gala server, is one of them." },
+
+    // ---- Story: who knew you were coming -------------------------------------------------------
+    // Sources: Vera Ostrova (thought + Annex message), term_exec_b (SEXTON mail).
+    { "id": "sexton_source", "text": "Dr. Vera Ostrova is SEXTON, the Directorate's source inside Sorensen-Vale. She asked the Annex for an officer before First Light. She asked for you." },
+    // Sources: Agnes Pillai (thought), term_reception (pre-registration).
+    { "id": "inspector_cover", "text": "Your cover, Fire & Egress Inspector at 22:00, was pre-registered by Dr. Ostrova and countersigned by VP Corwin Bellamy at 20:05." },
+    // Sources: Corwin Bellamy (thought + message from Vale), term_exec_a (mail to Vale).
+    { "id": "bellamy_sold_tip", "text": "Bellamy read Ostrova's mail through OREAD's analytics and gave Director Vale your arrival time and name, for a seat at First Light. Vale: 'It will be handled.'" },
+    // Sources: Ingrid Vasko (thought + message), term_director (sent copy).
+    { "id": "chief_forewarned", "text": "At 21:40 the Director's office told Chief Vasko to bring a cart to the lobby at 22:05 and keep the city police out. Twenty-three minutes before you were shot." },
+    // Sources: Desmond Pike (thought + message from Vasko), Agnes Pillai (message from Pike).
+    { "id": "guard_moved_break", "text": "Chief Vasko moved Officer Pike's break to 21:55 tonight. Nobody was watching the bridge at 22:03." },
+    // Sources: term_director (mail from A.K.).
+    { "id": "directorate_deal", "text": "Someone signing 'A.K.' from Dock Ward has an arrangement with Vale: after First Light 'the Vestry key' goes to them. 'The officer is a formality.' Kroll signed your op personally." }
+  ]
+}

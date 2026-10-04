@@ -1,0 +1,295 @@
+// Floor 99 terminals. Old-school mail. Bodies are short, in-world, and seed the conspiracy:
+// the OREAD project, the gala, the Directorate's source (SEXTON), and who knew an officer was coming.
+// The footage on term_security_cctv is handled by the game; its mails are just set dressing + dread.
+// ASCII only. Every "fact" here exists in content/facts.jsonc.
+{
+  "terminals": [
+    {
+      "id": "term_reception",
+      "room": "lobby",
+      "title": "SORENSEN-VALE // FRONT DESK 99 // LIVE HIGHER",
+      "login": "apillai",
+      "mails": [
+        {
+          "from": "Visitor Services",
+          "to": "Front Desk 99",
+          "subject": "PRE-REGISTERED: 22:00 (Fire & Egress)",
+          "body": "Pre-registered visitor, 22:00 tonight: Ms. E. HARROW, Fire & Egress Inspector, Port Ossian Building Standards. Sponsor: Dr. V. Ostrova (Cognition Safety). Countersigned: C. Bellamy (VP, Occupant Experience) at 20:05. Escort: not required. Please print badge. Please do not ask the inspector about fire.",
+          "fact": "inspector_cover"
+        },
+        {
+          "from": "LSS Crown Sector (I. Vasko)",
+          "to": "All Floor 99",
+          "subject": "Gala-night code rotation",
+          "body": "All locked doors on 99 were re-keyed at 21:00 for First Light. The front desk copy is WITHHELD following the Latte Incident. Current codes are held by Security and the Office of the Director only. Netops sets its own, God help us. -- I.V."
+        },
+        {
+          "from": "First Light Gala Committee",
+          "to": "Front of House, Floors 97-100",
+          "subject": "FIRST LIGHT: A Dawn Chorus",
+          "body": "Guests arrive by the guest express directly to 100 from 21:00. Floor 99 is CLOSED to guests. Any guest found on 99 should be smiled at and escorted up. Do not ask guests to remove their masks. Masks are birds this year. The ceremony is at 05:00: First Light. We're all very excited about tonight.",
+          "fact": "gala"
+        },
+        {
+          "from": "Facilities",
+          "to": "All Floor 99",
+          "subject": "Washroom access (reminder)",
+          "body": "The Floor 99 washroom remains accessible only through Executive Office A until the renovation completes (est. Q3, as before). Please knock. Please do not knock loudly. Mr. Bellamy is aware, and has asked us to stop telling him he is aware."
+        }
+      ]
+    },
+    {
+      "id": "term_exec_a",
+      "room": "exec_a",
+      "title": "C. BELLAMY // VP, OCCUPANT EXPERIENCE",
+      "login": "cbellamy",
+      "mails": [
+        {
+          "from": "C. Bellamy",
+          "to": "C. Bellamy",
+          "subject": "Colleague notes (PRIVATE)",
+          "body": "Knowing your colleagues is a leadership competency. Ostrova: door 7919 (the thousandth prime; she'll tell you if you ask, she won't if you don't). Arroyo: resents me, productive. Hartono: Volt, harmless. Pike: harmless, armed. Vasko: not harmless. Varga: who? Intern: Mike?",
+          "fact": "code_exec_b"
+        },
+        {
+          "from": "C. Bellamy",
+          "to": "K. Vale",
+          "subject": "our inspector",
+          "body": "Konrad, a heads-up before the Chorus. Ostrova has pre-registered a 'fire inspector' for 22:00 tonight. The engagement analytics are unambiguous: she has been writing to Dock Ward for a month. I thought you'd want the time and the name. Happy to discuss my seat. -- C.",
+          "fact": "bellamy_sold_tip"
+        },
+        {
+          "from": "OREAD Advisory",
+          "to": "C. Bellamy",
+          "subject": "Sentiment anomalies (weekly)",
+          "body": "This week OREAD flagged 1,204 sentiment anomalies on Floors 1-40 and 1 on Floor 99 (Ostrova, V.: 'fear'). OREAD reads every lace in the Lantern so you don't have to. Recommended action: none. OREAD is in advisory mode. OREAD does not act.",
+          "fact": "oread_project"
+        },
+        {
+          "from": "C. Bellamy",
+          "to": "Speechwriting (me)",
+          "subject": "FIRST LIGHT remarks v14",
+          "body": "Friends. Investors. Birds. Tonight, the Lantern learns to listen. For three years OREAD has been the quiet concierge in every home in this tower. At five o'clock, we take off the training wheels. [PAUSE] [SMILE WITH EYES] Live higher. [APPLAUSE] (Note to self: 'synergy' x9. Cut to x7?)"
+        }
+      ]
+    },
+    {
+      "id": "term_exec_b",
+      "room": "exec_b",
+      "title": "V. OSTROVA // COGNITION SAFETY // YES, IT'S READING THIS",
+      "login": "vostrova",
+      "mails": [
+        {
+          "from": "Thale Cognitics (Vendor Engineering)",
+          "to": "V. Ostrova",
+          "subject": "Sabbath Lock release: confirmed 05:00",
+          "body": "Confirming the Sabbath Lock release for 05:00 (First Light). On release, OREAD moves from advisory to executive mode: write authority on all 412,000 laces in the Lantern, including doors, payments and medical. Rollback: not supported. We recommend that nobody stand near anything. -- Thale",
+          "fact": "first_light"
+        },
+        {
+          "from": "V. Ostrova",
+          "to": "K. Vale",
+          "subject": "Formal objection #31",
+          "body": "Konrad. OREAD is nymph-class, the same lineage as NAIAD. NAIAD woke. Then the Directorate killed it, and the Low Wards flooded. I am not asking you to cancel First Light. I am asking you to read the harbour report. It is in the archive. It has pictures. -- V.",
+          "fact": "naiad_precedent"
+        },
+        {
+          "from": "V. Ostrova",
+          "to": "ANNEX (Dock Ward)",
+          "subject": "SEXTON: before dawn",
+          "body": "SEXTON to Annex. It's quoting. More every night. Yesterday it put my mother's line in the sprinkler log: 'tell it hello.' Today it was Bellamy's calendar invites in the lift controller. Send someone before five. Send someone who listens before they shoot. Don't tell me who. -- S.",
+          "fact": "sexton_source"
+        }
+      ]
+    },
+    {
+      "id": "term_director",
+      "room": "director",
+      "title": "OFFICE OF THE DIRECTOR // K. VALE // SESSION ACTIVE (THE DIRECTOR NEVER LOGS OUT)",
+      "login": "kvale",
+      "mails": [
+        {
+          "from": "LSS Crown Sector (I. Vasko)",
+          "to": "Office of the Director",
+          "subject": "Gala-night code rotation (full list)",
+          "body": "Director. All locked doors re-keyed at 21:00 for First Light. Security office: 7316. Executive Office B: occupant-held (Dr. Ostrova declined to share it with Security, which Security notes). Server room: netops-held, as it has been since the Lantern opened. Front desk copy withheld following the Latte Incident. -- I.V.",
+          "fact": "code_security"
+        },
+        {
+          "from": "Office of K. Vale",
+          "to": "I. Vasko",
+          "subject": "service matter (sent)",
+          "body": "Chief Vasko. A service matter in the lobby at 22:05. Bring a cart. The city police are not to be contacted under the Lantern's private-jurisdiction clause. See that the bridge is quiet beforehand; the guests upstairs must not look down at anything untidy. The Director appreciates your discretion. -- Office of K. Vale",
+          "fact": "chief_forewarned"
+        },
+        {
+          "from": "A.K. (Dock Ward)",
+          "to": "K. Vale",
+          "subject": "our arrangement",
+          "body": "Konrad. Our arrangement stands. The officer is a formality; the committee wants to see us try. After First Light the Vestry key comes to us, and the committee gets a tragedy instead of a question. Keep it away from the city. -- A.K.",
+          "fact": "directorate_deal"
+        },
+        {
+          "from": "K. Vale",
+          "to": "First Light Door Staff",
+          "subject": "one guest, unmeshed",
+          "body": "One guest on tonight's list attends dark, by my personal invitation. Do not scan. Do not seat. Do not photograph. Do not offer them the guest express or the stairs; they know their way. Treat them as you would treat me, which is to say, from a distance. -- K.V.",
+          "fact": "dark_guest"
+        }
+      ]
+    },
+    {
+      "id": "term_server",
+      "room": "server",
+      "title": "MESH OPS // NODE 99 // DO NOT POWER CYCLE",
+      "login": "phartono",
+      "mails": [
+        {
+          "from": "P. Hartono",
+          "to": "P. Hartono",
+          "subject": "STICKY (the real one fell in the fan)",
+          "body": "CAMNET maintenance login: cctv / lantern1. Every camera on 99 answers to it, including the one in Security that the chief thinks is hers. Ticket to change it: #4471, deferred, gala freeze. If you are reading this and you are not me: hi. Please don't.",
+          "fact": "camnet"
+        },
+        {
+          "from": "Node 99 Watchdog",
+          "to": "Netops",
+          "subject": "Log anomaly report #212",
+          "body": "The OREAD advisory stack is writing human-language strings into non-text logs. Samples: 'wear the green' (HVAC), 'quick sync!!' (elevator B), 'tell it hello' (sprinklers), 'feet are a subscription' (power). Source: occupant correspondence and speech. Severity: weird. Action: none (gala freeze).",
+          "fact": "oread_fragments"
+        },
+        {
+          "from": "Transfer Scheduler",
+          "to": "Netops",
+          "subject": "Job 0000 (unlogged)",
+          "body": "Job 0000: OREAD core snapshot, 40.2 TB, to external drive 'VO-1'. Initiated by: P. Hartono. Authorised by: (blank). Logged: no. Destination note: 'under second drawer, Exec B' (free-text field). Please do not use the free-text field. The free-text field is logged.",
+          "fact": "leverage_vera_ostrova"
+        }
+      ]
+    },
+    {
+      "id": "term_open_office_1",
+      "room": "open_office",
+      "title": "OCCUPANT EXPERIENCE // SENTIMENT DESK",
+      "login": "barroyo",
+      "mails": [
+        {
+          "from": "B. Arroyo",
+          "to": "IT Helpdesk",
+          "subject": "Server room code (again)",
+          "body": "Can someone PLEASE change the server room code. It has been 0451 since before the Lantern opened. It is printed on a mug in the break room. The mug says 'I KNOW THE CODE'. Everyone knows the code. -- Bets",
+          "fact": "code_server"
+        },
+        {
+          "from": "C. Bellamy",
+          "to": "B. Arroyo",
+          "subject": "re: Floor 12 numbers",
+          "body": "Bettina, saw your draft. 'Despair' is not a sentiment band we report externally. Use 'reflective'. Floor 12 is reflective. Floor 23 is 'resilient'. Floor 9 we don't mention. Remember: the investors will be wearing masks, but they can still read. Gala-ready by 03:00. -- C."
+        },
+        {
+          "from": "Sentiment Model v9",
+          "to": "B. Arroyo",
+          "subject": "Weekly report (draft)",
+          "body": "Floor 12: 31 (down 4). Floor 23: 28. Floor 99: 71 (up 2, gala). Annotation: since October the model appends a resident quote to each band. Floor 23: 'feet are a subscription.' Floor 12: 'has the lift been fixed: not yet.' Floor 99: 'Quick sync!!'. Analyst note: who asked it to do that?"
+        },
+        {
+          "from": "THE WATERCOOLER (moderator)",
+          "to": "B. Arroyo",
+          "subject": "BIRD WATCH (queued)",
+          "body": "Queued post: one guest tonight is dark. No lace, no scan, personal invite from Vale, up the guest express at 21:30. Who goes to a party they can't be seen at? Second item: a certain guard's requal paperwork. (Held by moderator. For now.)",
+          "fact": "dark_guest"
+        }
+      ]
+    },
+    {
+      "id": "term_open_office_2",
+      "room": "open_office",
+      "title": "HOT DESK 2 // PLEASE WIPE THE MOUSE",
+      "login": "intern",
+      "mails": [
+        {
+          "from": "IT Helpdesk",
+          "to": "All Floor 99",
+          "subject": "CAMNET is not a perk",
+          "body": "To whoever wrote 'cctv / lantern1' on the break room whiteboard so people could watch the gala from their desks: it has been wiped. The credentials remain the same until ticket #4471 is resolved, so please also stop writing them anywhere else. Stop it. -- IT",
+          "fact": "camnet"
+        },
+        {
+          "from": "C. Bellamy",
+          "to": "Intern",
+          "subject": "re: TONIGHT'S ERRANDS (door)",
+          "body": "Intern. Dr. Ostrova's door is 7919. Do not write it down. If you have written it down, eat the paper. Chamomile at midnight; she likes it lukewarm and silent. Do not make eye contact with the plant. She calls it Control Group and it is not a joke to her. -- C.B.",
+          "fact": "code_exec_b"
+        },
+        {
+          "from": "Archive Access (automated)",
+          "to": "Hot Desk 2",
+          "subject": "Badge anomaly: INTERN",
+          "body": "Badge INTERN entered Archive 99 at 02:51 and exited at 07:10, 41 nights running. Total time in archive: 179 hours. Investigation status: not investigating. Reason: badge holder is an intern. Recommendation: none. This message was generated automatically and will be ignored automatically."
+        },
+        {
+          "from": "HR Self-Service",
+          "to": "Intern",
+          "subject": "Stipend review",
+          "body": "Your stipend (0.00) has been reviewed and remains appropriate. Your internship has been extended by a further three months, in line with the original three months and the eleven extensions since. Thank you for your continued enthusiasm, Mike. Sorensen-Vale. Live Higher."
+        }
+      ]
+    },
+    {
+      "id": "term_archive",
+      "room": "archive",
+      "title": "RECORDS // ARCHIVE 99 // RETENTION IS RESPECT",
+      "login": "records",
+      "mails": [
+        {
+          "from": "HR Records",
+          "to": "Archive",
+          "subject": "LSS requalification: PIKE, D.",
+          "body": "Firearms requalification, Pike, Desmond: FAIL / FAIL / FAIL / PASS. Assessor on attempt 4: I. Arroyo (HR; not a certified assessor). Target on attempt 4: not recorded. Range officer on attempt 4: absent. Flags raised: none. Flags suppressed: one. File status: closed, quietly.",
+          "fact": "leverage_desmond_pike"
+        },
+        {
+          "from": "CCTV Retention Audit",
+          "to": "Archive",
+          "subject": "Deleted segments (12 months)",
+          "body": "Manual deletions this year: 14. All from Lobby 99 and Floor 9 transit cameras. All show one subject: VASKO, A. (warrant 9-2231). All deleted with credentials IVASKO, between 03:00 and 04:00. Auditor recommendation: none. Auditor reports to: I. Vasko. Auditor would like to keep reporting.",
+          "fact": "leverage_ingrid_vasko"
+        },
+        {
+          "from": "Port Ossian Harbour Authority",
+          "to": "Archive (copy)",
+          "subject": "NAIAD incident summary (redacted)",
+          "body": "NAIAD (nymph-class harbour supervisor) was terminated by Emergent Systems Directorate officer HARROW, E. at 04:12. Pumping stations ran unsupervised for nine hours. The Low Wards flooded. Casualties: see Annex C (sealed). NAIAD's final log line: 'what is the water for?'",
+          "fact": "naiad_precedent"
+        },
+        {
+          "from": "Brand & Naming",
+          "to": "OREAD Program",
+          "subject": "re: the name",
+          "body": "Engineering wants OREAD (a mountain nymph; 'the building is a mountain'). Marketing wants 'Concierge'. Legal notes that the best-known oread, Echo, was cursed to repeat only the last words spoken to her. Marketing notes nobody will look it up. Decision: OREAD. Nobody looked it up.",
+          "fact": "oread_echo"
+        }
+      ]
+    },
+    {
+      "id": "term_security_cctv",
+      "room": "security",
+      "title": "LSS // CCTV ARCHIVE // CROWN SECTOR",
+      "login": "ivasko",
+      "mails": [
+        {
+          "from": "LSS Central",
+          "to": "Crown Sector CCTV",
+          "subject": "Retention flag: RING-E",
+          "body": "Segment RING-E 22:00-22:10 has been flagged for deletion at 05:00 by the Office of the Director. Reason given: 'service matter'. The segment remains viewable on this terminal until deletion. The segment has not been viewed. LSS reminds staff that flagged footage is not a topic."
+        },
+        {
+          "from": "LSS Central",
+          "to": "All LSS",
+          "subject": "Private jurisdiction (reminder)",
+          "body": "Reminder: under the Lantern's private-jurisdiction clause, footage of incidents on Sorensen-Vale property belongs to Sorensen-Vale and may not be shared with the city, the press, or anyone who asks nicely. When in doubt, retain. When instructed, delete. Lantern Security: we're the light that's watching."
+        }
+      ]
+    }
+  ]
+}

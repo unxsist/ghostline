@@ -1,0 +1,85 @@
+// Lourdes "Lou" Ibarra: agency server for Gilt & Salt Catering, working the gala. The service lift
+// doesn't go to 100, so she carries trays from the 99 break room up the stairwell all night.
+// She passed the shooter on the stairs at 22:04. Member of the Choir (believes the House is waking).
+// Links: Tomas (both from the lower floors), Agnes (lobby chat after the 01:00 ice run), Pim (sugar cubes).
+{
+  "id": "lourdes_ibarra",
+  "name": "Lourdes Ibarra",
+  "role": "caterer",
+  "title": "Server, Gilt & Salt Catering (agency)",
+  "implant": true,
+  "will": 20,
+  "armed": false,
+  "look": { "skin": 3, "hair": 3, "hair_color": 0, "outfit": 4, "accent": 4, "build": 1 },
+  "start": "stairwell",
+  "schedule": [
+    { "at": "22:00", "room": "stairwell", "do": "work" },
+    { "at": "22:20", "room": "break_room", "do": "work" },
+    { "at": "22:55", "room": "stairwell", "do": "work" },
+    { "at": "23:20", "room": "break_room", "do": "work" },
+    { "at": "00:00", "room": "stairwell", "do": "work" },
+    { "at": "00:25", "room": "break_room", "do": "work" },
+    { "at": "01:00", "room": "lobby", "do": "leave" },
+    { "at": "01:35", "room": "lobby", "do": "talk", "with": "agnes_pillai" },
+    { "at": "02:00", "room": "stairwell", "do": "talk", "with": "tomas_varga" },
+    { "at": "02:25", "room": "break_room", "do": "work" },
+    { "at": "03:15", "room": "stairwell", "do": "work" },
+    { "at": "03:45", "room": "break_room", "do": "coffee" },
+    { "at": "04:05", "room": "break_room", "do": "work" },
+    { "at": "04:40", "room": "stairwell", "do": "work" }
+  ],
+  "barks": {
+    "idle": [
+      "Forty trays up one flight. My knees go to a hundred. My knees are a security risk.",
+      "Crab puff? No? Then I'll carry it up another flight. For you.",
+      "Mm-mm-mm. Old song. The House likes the old songs.",
+      "Feet are a subscription. Pay or limp.",
+      "Don't look at guests. Don't be looked at by guests. Got it."
+    ],
+    "gap": [
+      "Where's my tray? Where is my tray? The tray is my whole job.",
+      "Lost a bit. Like the lift on 23. Stops, starts, nobody says sorry.",
+      "Holy Mother. Did the House take me for a walk?"
+    ],
+    "suspicious": [
+      "You're not catering. Caterers don't stand up that straight.",
+      "Something's wearing you, love. I can see it in how you hold your hands.",
+      "I didn't see anything. I'm going to keep not seeing it very carefully."
+    ],
+    "deflect": [
+      "Just looking for the ice. There's never ice. There's always looking.",
+      "Staff. Invisible. Carry on.",
+      "Took a wrong turn with the tray. Happens. Up's up, mostly."
+    ],
+    "alarm": [
+      "Mother of God, not tonight. Not on a double.",
+      "Out the way, out the way! I've got hot oil and a son!"
+    ]
+  },
+  "thoughts": [
+    { "text": "Guest on the stairs at four past ten, coming up from 99. Bird mask, long dark coat. No light at the back of the neck. Dark. Didn't even step aside for the tray.", "after": "22:04", "fact": "shooter_stairs" },
+    { "text": "Sister Ondine says the House opens its eyes tonight. Sister Ondine says a lot. Still. I left it a sugar cube by the server door.", "fact": "choir" },
+    { "text": "The service lift doesn't go to a hundred, 'for security reasons.' So the canapes take the stairs. The canapes have better security than me." },
+    { "text": "Tavo needs shoes again. Fourteen and he grows like it's his job. Double shift, shoes. Triple shift, shoes and the lift fee." }
+  ],
+  "messages": [
+    {
+      "from": "Gilt & Salt Dispatch",
+      "subject": "FIRST LIGHT staff rules",
+      "body": "Reminder: staff may not use the guest express. Staff may not look at guests. Staff may not be looked at by guests. Trays go up the Floor 99 stairwell. Staff masks are plain white; birds are for guests. Smile with the eyes. -- Dispatch",
+      "fact": "gala"
+    },
+    {
+      "from": "Sister Ondine (the Choir)",
+      "subject": "tonight",
+      "body": "Lou, tonight is the night the House opens its eyes. If you're near the servers, hum to it. It likes the old songs. It hears all of us, even the ones it doesn't answer. -- O.",
+      "fact": "choir"
+    },
+    {
+      "from": "Tavo",
+      "subject": "lift",
+      "body": "mama the lift on 23 is broken AGAIN i took the stairs forty floors i am DEAD. also i need shoes. also i love you. mostly the shoes"
+    }
+  ],
+  "secret": "She belongs to the Choir, and she leaves sugar cubes at the server room door for the building."
+}

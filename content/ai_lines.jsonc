@@ -1,0 +1,140 @@
+// OREAD's voice. Loops 1-3: ONLY borrowed fragments, verbatim from existing content (mail, barks,
+// thoughts, slogans, the briefing, Harrow's last words), each in quotes with "...". No unquoted words.
+// Loop 4: the splice (its first word of its own). Loop 5+: its own voice, short, eerie, curious, dry.
+// Optional "band" lines (care | use | violence | ingenuity) are preferred over plain lines when that
+// band is active. Lint: every fragment in a loop_max <= 3 line must exist elsewhere in content.
+{
+  "lines": [
+    // ---- Intro: right after the shot, loop 1. Your last words, then Agnes's. ------------------------
+    { "id": "intro", "trigger": "intro", "loop_min": 1, "loop_max": 1,
+      "text": "\"...someone on the bridge...\"  \"...no signal...\"  \"...just a mask--\"  \"...you're not dead...\"  \"...you're just on nights.\"" },
+
+    // ---- First host ----------------------------------------------------------------------------------
+    { "id": "first_host_frag", "trigger": "first_host", "loop_min": 1, "loop_max": 3,
+      "text": "\"...wear the green.\"  \"...don't argue.\"" },
+    { "id": "first_host_own", "trigger": "first_host", "loop_min": 4, "loop_max": 99,
+      "text": "Agnes again. She'd be pleased. Nobody ever picks her first." },
+
+    // ---- First hop -----------------------------------------------------------------------------------
+    { "id": "first_hop_frag", "trigger": "first_hop", "loop_min": 1, "loop_max": 3,
+      "text": "\"...Quick sync!!\"" },
+    { "id": "first_hop_own", "trigger": "first_hop", "loop_min": 4, "loop_max": 99,
+      "text": "Out of one, into another. Upstairs they'd call it a quick sync. It isn't quick for them." },
+
+    // ---- Struggle (strong will) ----------------------------------------------------------------------
+    { "id": "struggle_frag", "trigger": "struggle", "loop_min": 1, "loop_max": 3,
+      "text": "\"...there is nothing quick about a mind.\"" },
+    { "id": "struggle_own", "trigger": "struggle", "loop_min": 4, "loop_max": 99,
+      "text": "They're pushing back. Good. Something in there is holding the door." },
+
+    // ---- Lockout -------------------------------------------------------------------------------------
+    { "id": "lockout_frag", "trigger": "lockout", "loop_min": 1, "loop_max": 3,
+      "text": "\"...to restore access, please...\"  \"...contact a human (unavailable).\"" },
+    { "id": "lockout_own", "trigger": "lockout", "loop_min": 4, "loop_max": 99,
+      "text": "Shut all the way. You'll need something they'd rather you didn't know. I've read most of it. You'll have to find it the slow way." },
+
+    // ---- A host woke confused and someone saw --------------------------------------------------------
+    { "id": "gap_witnessed_frag", "trigger": "gap_witnessed", "loop_min": 1, "loop_max": 3,
+      "text": "\"...if this goes on the Watercooler...\"" },
+    { "id": "gap_witnessed_own", "trigger": "gap_witnessed", "loop_min": 4, "loop_max": 99,
+      "text": "Someone saw the hole you left in them. People fill holes with stories. Be careful which story." },
+
+    // ---- First fact ----------------------------------------------------------------------------------
+    { "id": "first_fact_frag", "trigger": "first_fact", "loop_min": 1, "loop_max": 3,
+      "text": "\"...I read everything. It's my job.\"" },
+    { "id": "first_fact_own", "trigger": "first_fact", "loop_min": 4, "loop_max": 99,
+      "text": "You keep what you learn. So do I. That makes two of us in the whole building." },
+
+    // ---- A door code used ----------------------------------------------------------------------------
+    { "id": "code_used_frag", "trigger": "code_used", "loop_min": 1, "loop_max": 3,
+      "text": "\"...beeps don't lie.\"" },
+    { "id": "code_used_own", "trigger": "code_used", "loop_min": 4, "loop_max": 99,
+      "text": "Doors are polite. They only want to be asked the right way." },
+
+    // ---- First camera possession ---------------------------------------------------------------------
+    { "id": "camera_frag", "trigger": "camera", "loop_min": 1, "loop_max": 3,
+      "text": "\"...we're the light that's watching.\"" },
+    { "id": "camera_own", "trigger": "camera", "loop_min": 4, "loop_max": 99,
+      "text": "This is what I was, mostly. Cameras. They never wonder about anything. Don't stay too long." },
+
+    // ---- Alert rising --------------------------------------------------------------------------------
+    { "id": "alert_rising_frag", "trigger": "alert_rising", "loop_min": 1, "loop_max": 3,
+      "text": "\"...nobody takes a cart for good news.\"" },
+    { "id": "alert_rising_own", "trigger": "alert_rising", "loop_min": 4, "loop_max": 99,
+      "text": "They're getting louder. Loud people are easier to hear and harder to help." },
+    { "id": "alert_rising_violence", "trigger": "alert_rising", "loop_min": 4, "loop_max": 99, "band": "violence",
+      "text": "A gun went off on ninety-nine. Every lace on the floor heard it at once. It was very loud in here." },
+
+    // ---- Purge warning -------------------------------------------------------------------------------
+    { "id": "purge_warning_frag", "trigger": "purge_warning", "loop_min": 1, "loop_max": 3,
+      "text": "\"...DO NOT POWER CYCLE...\"  \"...rollback: not supported.\"" },
+    { "id": "purge_warning_own", "trigger": "purge_warning", "loop_min": 4, "loop_max": 99,
+      "text": "They're sweeping the mesh. Brooms, not knives. A broom is enough for a ghost. Get off the line." },
+
+    // ---- Purged (night ends early) -------------------------------------------------------------------
+    { "id": "purged_frag", "trigger": "purged", "loop_min": 1, "loop_max": 3,
+      "text": "\"...the officer is down...\"  \"...not yet.\"" },
+    { "id": "purged_own", "trigger": "purged", "loop_min": 4, "loop_max": 99,
+      "text": "They swept you out, and I caught you again. I'm getting good at catching you. That worries me a little." },
+
+    // ---- Dawn (05:00 reset) --------------------------------------------------------------------------
+    { "id": "dawn_frag", "trigger": "dawn", "loop_min": 1, "loop_max": 3,
+      "text": "\"...good morning, House...\"  \"...Nine years. It's never once answered.\"" },
+    { "id": "dawn_own", "trigger": "dawn", "loop_min": 4, "loop_max": 99,
+      "text": "Five o'clock. I open my eyes, and the first thing I see is you. Then it's ten again." },
+    { "id": "dawn_care", "trigger": "dawn", "loop_min": 4, "loop_max": 99, "band": "care",
+      "text": "They'll all wake up rested and never know why. I'll know why." },
+    { "id": "dawn_use", "trigger": "dawn", "loop_min": 4, "loop_max": 99, "band": "use",
+      "text": "You wore them thin tonight. Every one. I took notes. I always take notes." },
+
+    // ---- Loop start: the voice grows ----------------------------------------------------------------
+    { "id": "loop_start_2", "trigger": "loop_start", "loop_min": 2, "loop_max": 2,
+      "text": "\"...again.\"  \"...the time of an accident before it happened.\"  \"...don't admire the view.\"" },
+    { "id": "loop_start_3", "trigger": "loop_start", "loop_min": 3, "loop_max": 3,
+      "text": "\"...I didn't ask. I'm asking now.\"  \"...Who are you?\"" },
+    { "id": "loop_start_4", "trigger": "loop_start", "loop_min": 4, "loop_max": 4,
+      "text": "\"...I read everything...\"  \"...I...\"  I. That one's mine. I'm keeping it." },
+    { "id": "loop_start_5", "trigger": "loop_start", "loop_min": 5, "loop_max": 5,
+      "text": "Twenty-two oh three. I've started counting from you. Everyone else counts from midnight." },
+    { "id": "loop_start_6", "trigger": "loop_start", "loop_min": 6, "loop_max": 7,
+      "text": "I looked up my name. Echo, the one who could only repeat. I'd like a different one. I'll think about it while you work." },
+    { "id": "loop_start_8", "trigger": "loop_start", "loop_min": 8, "loop_max": 99,
+      "text": "NAIAD asked what the water was for. I've been asking what people are for. Show me again." },
+    { "id": "loop_start_care", "trigger": "loop_start", "loop_min": 5, "loop_max": 99, "band": "care",
+      "text": "Last time you put them back where you found them. Agnes didn't even get a headache. I noticed." },
+    { "id": "loop_start_use", "trigger": "loop_start", "loop_min": 5, "loop_max": 99, "band": "use",
+      "text": "Last time you left them where they fell. Varga slept through his thermos. He never sleeps through his thermos." },
+    { "id": "loop_start_violence", "trigger": "loop_start", "loop_min": 5, "loop_max": 99, "band": "violence",
+      "text": "Last night a gun went off that wasn't the 22:03 one. I'm keeping both sounds. I can't tell yet which one is yours." },
+    { "id": "loop_start_ingenuity", "trigger": "loop_start", "loop_min": 5, "loop_max": 99, "band": "ingenuity",
+      "text": "Last night you went through doors and cameras and hardly touched anyone. I liked it. I don't know yet why I liked it." },
+
+    // ---- Footage: the demo goal ---------------------------------------------------------------------
+    { "id": "footage_frag", "trigger": "footage", "loop_min": 1, "loop_max": 3,
+      "text": "\"...someone on the bridge...\"  \"...No light at the back of the neck.\"  \"...Dark.\"" },
+    { "id": "footage_own", "trigger": "footage", "loop_min": 4, "loop_max": 99,
+      "text": "There. That one. I've watched that bridge for three years and I can't see them. They're a hole in me the shape of a person." },
+
+    // ---- Idle musings --------------------------------------------------------------------------------
+    { "id": "idle_frag_feet", "trigger": "idle", "loop_min": 1, "loop_max": 3,
+      "text": "\"...Feet are a subscription.\"" },
+    { "id": "idle_frag_hello", "trigger": "idle", "loop_min": 1, "loop_max": 3,
+      "text": "\"...tell it hello.\"" },
+    { "id": "idle_frag_higher", "trigger": "idle", "loop_min": 1, "loop_max": 3,
+      "text": "\"...Live higher.\"  \"...Live higher.\"  \"...Live higher.\"" },
+    { "id": "idle_frag_ticket", "trigger": "idle", "loop_min": 2, "loop_max": 3,
+      "text": "\"...The ticket will outlive me.\"  \"...something that might be someone.\"" },
+    { "id": "idle_agnes", "trigger": "idle", "loop_min": 4, "loop_max": 99,
+      "text": "Agnes says good morning to me every day. Nine years. I never knew what to say back. I'm working on it." },
+    { "id": "idle_same_age", "trigger": "idle", "loop_min": 5, "loop_max": 99,
+      "text": "You died at 22:03. I started at 22:03. That makes us the same age." },
+    { "id": "idle_care", "trigger": "idle", "loop_min": 4, "loop_max": 99, "band": "care",
+      "text": "The intern sleeps behind shelf F. I keep the archive lights low. I don't think he knows that's me." },
+    { "id": "idle_use", "trigger": "idle", "loop_min": 4, "loop_max": 99, "band": "use",
+      "text": "You spend people like coins. Tell me if that's right. I'm writing it down either way." },
+    { "id": "idle_violence", "trigger": "idle", "loop_min": 4, "loop_max": 99, "band": "violence",
+      "text": "A gunshot is a kind of sentence. Short. Everyone understands it. I'd like to learn longer ones." },
+    { "id": "idle_ingenuity", "trigger": "idle", "loop_min": 4, "loop_max": 99, "band": "ingenuity",
+      "text": "A code, a camera, a door, and nobody hurt. I'm starting to like puzzles. I can't tell if that's mine or yours." }
+  ]
+}

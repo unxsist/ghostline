@@ -1,0 +1,81 @@
+// Desmond Pike: LSS security officer, armed, patrols the atrium ring. Will 70: resists without leverage.
+// Leverage: he failed his firearms requalification three times (Bettina's cousin stamped the fourth).
+// The chief moved his break to 21:55 tonight, so nobody was on the bridge at 22:03. He knows the
+// chief deletes her son from the camera logs (leverage on her). Writes jingles nobody wants.
+// Links: Chief Vasko (his boss), Agnes (waves every night), Bettina (knows his secret).
+{
+  "id": "desmond_pike",
+  "name": "Desmond Pike",
+  "role": "security",
+  "title": "Security Officer, LSS Crown Sector",
+  "implant": true,
+  "will": 70,
+  "armed": true,
+  "look": { "skin": 4, "hair": 0, "hair_color": 0, "outfit": 2, "accent": 1, "build": 2 },
+  "start": "break_room",
+  "schedule": [
+    { "at": "22:00", "room": "break_room", "do": "coffee" },
+    { "at": "22:05", "room": "lobby", "do": "talk", "with": "ingrid_vasko" },
+    { "at": "22:45", "room": "ring", "do": "patrol", "route": ["ring", "lobby", "ring", "stairwell"] },
+    { "at": "00:40", "room": "break_room", "do": "coffee" },
+    { "at": "01:05", "room": "ring", "do": "patrol", "route": ["ring", "lobby", "ring", "stairwell"] },
+    { "at": "02:45", "room": "stairwell", "do": "sleep" },
+    { "at": "03:15", "room": "ring", "do": "patrol", "route": ["ring", "stairwell", "ring", "lobby"] },
+    { "at": "04:00", "room": "security", "do": "talk", "with": "ingrid_vasko" },
+    { "at": "04:30", "room": "ring", "do": "patrol", "route": ["ring", "lobby", "ring", "stairwell"] }
+  ],
+  "barks": {
+    "idle": [
+      "Lantern Security: we're the light that's watching. No. We're the watching that's... light. Work on it.",
+      "Bridge clear. Ring clear. Me, unclear.",
+      "Aim where you're looking. Everybody says it like it's easy.",
+      "Evening, Agnes! ...Morning, Agnes. It's both, on nights.",
+      "Live higher, live higher, keep your eyes up, live higher. Ba-dum."
+    ],
+    "gap": [
+      "Did I... draw? Did I draw my weapon? Check the holster. Okay. Okay.",
+      "I was standing somewhere else a second ago. I'm writing myself up.",
+      "Chief can't know about this. Chief can't know about anything."
+    ],
+    "suspicious": [
+      "Hold it. You. Stay right where you are. Please.",
+      "LSS. Badge. Badge, please. Any badge.",
+      "I know your face. I don't know what it's doing."
+    ],
+    "deflect": [
+      "Routine patrol. Move along. Or don't. Routinely.",
+      "Chief's orders. Don't ask. I didn't.",
+      "Nothing to see. I'm security. I'd know."
+    ],
+    "alarm": [
+      "Contact! Contact on ninety-nine! Everybody behind something!",
+      "Weapons free-- no, wait, is it? Chief? CHIEF?"
+    ]
+  },
+  "thoughts": [
+    { "text": "Chief moved my break to 21:55. She never moves my break. Said 'don't ask.' I didn't ask. I'm asking now. In my head. Where it's safe.", "fact": "guard_moved_break" },
+    { "text": "Chief's son is on the Floor 9 warrant board. His face comes up on the lobby cam about once a month, and by morning it's gone from the logs. I'm very good at not seeing it.", "fact": "leverage_ingrid_vasko" },
+    { "text": "Requal's in March. I'll pass. Aim where you're looking. I passed last time. Sort of. On paper." },
+    { "text": "If I'd been on the bridge at three past ten I'd have seen them. Then they'd have seen me. Maybe the chief moved my break to keep me alive. Maybe that's worse.", "after": "22:05" },
+    { "text": "Jingle for the open mic: 'Live Higher (Than Your Neighbours)'. Needs a bridge. Everything needs a bridge." }
+  ],
+  "messages": [
+    {
+      "from": "Chief Vasko",
+      "subject": "break",
+      "body": "Pike. Break at 21:55 tonight, not 22:30. Stay in the break room till I call. That's not a request.",
+      "fact": "guard_moved_break"
+    },
+    {
+      "from": "LSS Training",
+      "subject": "Requalification result",
+      "body": "Firearms Requalification: PASSED (attempt 4). Congratulations. Please do not discharge your weapon during the gala unless instructed in writing."
+    },
+    {
+      "from": "Jingle Jam Open Mic (Floor 30)",
+      "subject": "Your submission",
+      "body": "Thanks for submitting 'Live Higher (Than Your Neighbours)'. It was not selected. Feedback: strong hook, worrying message. Keep writing!"
+    }
+  ],
+  "secret": "He failed his firearms requalification three times; a friend's cousin in HR stamped the fourth."
+}

@@ -1,0 +1,81 @@
+// Ingrid Vasko: Chief of Security, Crown Sector. Armed. Will 90: locks you out without leverage.
+// Sits in the security office most of the night. Out of it 22:05-22:45 (the lobby "service matter",
+// with a cart, on the Director's orders) and 01:30-02:30 (patrol). Leverage: she deletes her son
+// Andrei's face from the camera logs. Links: Pike (moved his break), Varga (lets him learn her code), Vale.
+{
+  "id": "ingrid_vasko",
+  "name": "Ingrid Vasko",
+  "role": "security",
+  "title": "Chief of Security, Crown Sector",
+  "implant": true,
+  "will": 90,
+  "armed": true,
+  "look": { "skin": 0, "hair": 2, "hair_color": 4, "outfit": 2, "accent": 5, "build": 1 },
+  "start": "security",
+  "schedule": [
+    { "at": "22:00", "room": "security", "do": "work" },
+    { "at": "22:05", "room": "lobby", "do": "talk", "with": "desmond_pike" },
+    { "at": "22:45", "room": "security", "do": "work" },
+    { "at": "23:50", "room": "security", "do": "guard" },
+    { "at": "00:30", "room": "security", "do": "work" },
+    { "at": "01:30", "room": "ring", "do": "patrol", "route": ["ring", "open_office", "ring", "archive", "ring", "lobby", "ring", "stairwell"] },
+    { "at": "02:30", "room": "security", "do": "work" },
+    { "at": "03:30", "room": "security", "do": "guard" },
+    { "at": "04:00", "room": "security", "do": "talk", "with": "desmond_pike" },
+    { "at": "04:30", "room": "security", "do": "work" }
+  ],
+  "barks": {
+    "idle": [
+      "Egg and cress, twenty-two forty-five. If the world ends, it ends after my sandwich.",
+      "Camera four, you're drifting. Everyone's drifting tonight.",
+      "Private jurisdiction. Means the city can't come in. Means nobody can come in. Means me.",
+      "Twenty-two years. Never once been told the time of an accident before it happened.",
+      "Pike. Posture."
+    ],
+    "gap": [
+      "I don't lose time. I don't lose time. Who took it?",
+      "Something was in my head. Log it. No. Don't log it. Log it.",
+      "Wrong room. I'm never in the wrong room."
+    ],
+    "suspicious": [
+      "You. Stop. Hands where the camera can see them.",
+      "I know everyone on this floor, and I don't know you.",
+      "Walk me through the last ten minutes. Slowly."
+    ],
+    "deflect": [
+      "Security matter. Not yours. Move.",
+      "I'm checking something. Don't make me check you.",
+      "Carry on. That's an instruction, not a suggestion."
+    ],
+    "alarm": [
+      "Lockdown, ninety-nine. Nobody moves unless I say move.",
+      "Pike, with me. Everyone else, on the floor. Now."
+    ]
+  },
+  "thoughts": [
+    { "text": "Vale's office, 21:40: 'Lobby. Five past ten. Bring a cart. Keep the city out.' Twenty-two years and I've never been told the time of an accident before it happened.", "fact": "chief_forewarned" },
+    { "text": "Fire inspector. Nobody sends a fire inspector to a gala. Somebody wanted her where the light was good.", "after": "22:05" },
+    { "text": "Andrei's face on the lobby cam again, Tuesday, 03:12. Deleted. Once a month I get to be his mother for about four seconds." },
+    { "text": "Varga learns my door off the beeps. I let him. A man who mops the same floor for eleven years has earned one secret." },
+    { "text": "The RING-E segment from ten o'clock is flagged for deletion at five by the Director's office. Fine. I've deleted worse. I've never deleted something without watching it first. I haven't watched this one.", "after": "22:05" }
+  ],
+  "messages": [
+    {
+      "from": "Office of the Director",
+      "subject": "service matter",
+      "body": "Chief Vasko. A service matter in the lobby at 22:05. Bring a cart. The city police are not to be contacted under the Lantern's private-jurisdiction clause. See that the bridge is quiet beforehand; the guests upstairs must not look down at anything untidy. The Director appreciates your discretion. -- Office of K. Vale",
+      "fact": "chief_forewarned"
+    },
+    {
+      "from": "Andrei",
+      "subject": "(no subject)",
+      "body": "ma dont. im fine. stop looking for me on the cams. i know you look. -- a"
+    },
+    {
+      "from": "LSS Payroll",
+      "subject": "Gala supplement",
+      "body": "Gala night supplement: approved (3x). Discretion bonus (one-off, 40,000.00): approved by the Office of the Director. Please do not reply to this message. Please do not discuss this message."
+    }
+  ],
+  "secret": "She deletes her own son's face from the Lantern's camera logs; he is on her department's warrant board."
+}

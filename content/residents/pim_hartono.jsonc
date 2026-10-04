@@ -1,0 +1,85 @@
+// Pim Hartono: Mesh Operations Technician II, night shift in the Server Room (Node 99).
+// Knows CAMNET (default login never changed) and the server code (0451, "a classic").
+// Has noticed OREAD writing residents' words into machine logs. Made Ostrova's unlogged copy.
+// Links: Bettina (on-a-break ex; 00:20 smoke), Milo (brings Volt), Vera (03:30, the transfer), Lou (sugar cubes).
+{
+  "id": "pim_hartono",
+  "name": "Pim Hartono",
+  "role": "netops",
+  "title": "Mesh Operations Technician II",
+  "implant": true,
+  "will": 45,
+  "armed": false,
+  "look": { "skin": 4, "hair": 0, "hair_color": 0, "outfit": 5, "accent": 3, "build": 1 },
+  "start": "server",
+  "schedule": [
+    { "at": "22:00", "room": "server", "do": "work" },
+    { "at": "22:45", "room": "server", "do": "talk", "with": "milo_fairweather" },
+    { "at": "23:30", "room": "server", "do": "work" },
+    { "at": "00:10", "room": "stairwell", "do": "talk", "with": "bettina_arroyo" },
+    { "at": "00:55", "room": "server", "do": "work" },
+    { "at": "02:00", "room": "server", "do": "sleep" },
+    { "at": "02:30", "room": "server", "do": "work" },
+    { "at": "03:30", "room": "ring", "do": "talk", "with": "vera_ostrova" },
+    { "at": "04:00", "room": "server", "do": "work" }
+  ],
+  "barks": {
+    "idle": [
+      "Node ninety-nine, green. Still green. Please stay green.",
+      "Who keeps leaving sugar cubes at the door? It's a server room, not a horse.",
+      "Volt number four. Volt number four is where the colours start.",
+      "Don't power cycle. It says so on the door. Nobody reads doors.",
+      "Knight to... no. The logs are winning again."
+    ],
+    "gap": [
+      "I blacked out on shift. That's it. I'm going to get fired by a machine.",
+      "Why are my hands warm? Have I been typing? What did I type?",
+      "Lost eight minutes. The logs'll have it. The logs have everything."
+    ],
+    "suspicious": [
+      "You're not netops. Netops look worse than that.",
+      "Hey. Hey. Who let you near the racks?",
+      "Something's spiking on the mesh and you're standing exactly where it's spiking."
+    ],
+    "deflect": [
+      "Routine. Very routine. The most routine thing you've ever seen.",
+      "Just checking the cable runs. Cables run. That's their whole thing.",
+      "If anyone asks, I'm rebooting something. Nobody ever asks what."
+    ],
+    "alarm": [
+      "Trace on the mesh! Something's in the mesh! I'm not touching it!",
+      "Purge protocol? Already? Who authorised-- oh. It authorised itself."
+    ]
+  },
+  "thoughts": [
+    { "text": "CAMNET still logs in with cctv / lantern1. I filed a ticket. The ticket's deferred for the gala freeze. The ticket will outlive me.", "fact": "camnet" },
+    { "text": "Server door's 0451. Nobody up here gets the joke. That's the joke.", "fact": "code_server" },
+    { "text": "Error log, line 40,112: 'wear the green.' Line 40,113: 'don't admire the view.' It's quoting people again. Mail, ads, toilet talk. Just quoting.", "after": "22:05", "fact": "oread_fragments" },
+    { "text": "Ostrova wanted forty terabytes moved to a drive with no log entry. I did it. She said please. Nobody up here says please." },
+    { "text": "Bets says we're on a break. We're on nights. Everything's a break." }
+  ],
+  "messages": [
+    {
+      "from": "V.O.",
+      "subject": "(no subject)",
+      "body": "Pim. Thank you for the transfer. There was no transfer. The drive under my second drawer does not exist. Delete this. -- V.",
+      "fact": "leverage_vera_ostrova"
+    },
+    {
+      "from": "Bets",
+      "subject": "smoke?",
+      "body": "Ten past twelve, stairwell? I have GOSSIP. Big gossip. Bird-mask-shaped gossip. (We are still on a break.) Bring the good lighter. -- B"
+    },
+    {
+      "from": "Netops Ticketing",
+      "subject": "Ticket #4471 status",
+      "body": "Ticket #4471 'Change CAMNET default maintenance login'. Status: DEFERRED (gala change freeze). Priority: Low. Requester: P. Hartono. Days open: 611."
+    },
+    {
+      "from": "Lantern Wellness",
+      "subject": "We noticed something",
+      "body": "Your lace reports elevated cortisol nightly between 02:00 and 04:00. Have you considered a hobby? Many residents enjoy Hydro-Yoga (Floor 44). Live Higher."
+    }
+  ],
+  "secret": "He made an unlogged copy of OREAD's core for Dr. Ostrova and has been terrified ever since."
+}

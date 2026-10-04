@@ -1,0 +1,89 @@
+// Bettina "Bets" Arroyo: Senior Sentiment Analyst (Occupant Experience), on overtime in the open office.
+// Turns the lower floors' implant mood data into "gala-ready" numbers for Corwin. Secretly runs
+// THE WATERCOOLER, the anonymous gossip channel. Her cousin Ines in HR stamped Pike's requal.
+// Links: Corwin (her boss), Pim (on a break), Agnes (washroom gossip), Milo (gives him errands).
+{
+  "id": "bettina_arroyo",
+  "name": "Bettina Arroyo",
+  "role": "staff",
+  "title": "Senior Sentiment Analyst",
+  "implant": true,
+  "will": 25,
+  "armed": false,
+  "look": { "skin": 5, "hair": 4, "hair_color": 2, "outfit": 0, "accent": 0, "build": 1 },
+  "start": "open_office",
+  "schedule": [
+    { "at": "22:00", "room": "open_office", "do": "work" },
+    { "at": "22:30", "room": "open_office", "do": "talk", "with": "milo_fairweather" },
+    { "at": "22:45", "room": "break_room", "do": "coffee" },
+    { "at": "23:05", "room": "open_office", "do": "work" },
+    { "at": "00:10", "room": "stairwell", "do": "talk", "with": "pim_hartono" },
+    { "at": "00:55", "room": "washroom", "do": "talk", "with": "agnes_pillai" },
+    { "at": "01:35", "room": "open_office", "do": "work" },
+    { "at": "02:30", "room": "open_office", "do": "talk", "with": "corwin_bellamy" },
+    { "at": "03:05", "room": "open_office", "do": "work" },
+    { "at": "03:40", "room": "break_room", "do": "coffee" },
+    { "at": "04:00", "room": "open_office", "do": "work" },
+    { "at": "04:30", "room": "open_office", "do": "sleep" }
+  ],
+  "barks": {
+    "idle": [
+      "Floor twelve, down four. Floor ninety-nine, up two. Must be the canapes.",
+      "If this ends up on the Watercooler, it didn't come from me. It came from me.",
+      "Gala-ready numbers. Gala-adjacent numbers. Numbers in a nice dress.",
+      "Pim, if you're listening through the walls, we're still on a break.",
+      "I've got gossip that could stop a lift. Not hard, round here."
+    ],
+    "gap": [
+      "Wait. What did I just say? Did I post something? Tell me I didn't post something.",
+      "Lost a chunk. Like a dropped call, except the call is me.",
+      "Okay, that's new. That's going on the Watercooler."
+    ],
+    "suspicious": [
+      "Oh, you are acting weird. Weird is my whole beat.",
+      "Who are you, and why is your sentiment so flat?",
+      "I'm noting that. I note everything. It's literally the job."
+    ],
+    "deflect": [
+      "Don't mind me. I'm being nosy professionally.",
+      "Overtime brain. Ignore it. I'm basically furniture after midnight.",
+      "Shh. I'm composing gossip."
+    ],
+    "alarm": [
+      "Okay, this is real. This is real. Nobody post anything!",
+      "Everyone stay calm! I'm live-updating!"
+    ]
+  },
+  "thoughts": [
+    { "text": "Desmond Pike failed his firearms requal three times. My cousin Ines in HR stamped him through on the fourth because he cried. In uniform. I'm going to hell, but I'm going with a full inbox.", "fact": "leverage_desmond_pike" },
+    { "text": "Floor 12 sentiment down four points. Floor 99 up two. The model says it's the gala. Lately the model says things in other people's words." },
+    { "text": "Chief Vasko took a cart to the lobby at five past ten. Nobody takes a cart for good news.", "after": "22:10" },
+    { "text": "Corwin's going up at four with a peacock on his face. If I had a peacock I'd keep it in a field, like a normal person." },
+    { "text": "Who's the dark guest? No lace, no scan, personal invite from Vale. Two hundred birds up there and one of them doesn't show up on anything.", "fact": "dark_guest" }
+  ],
+  "messages": [
+    {
+      "from": "Ines (HR)",
+      "subject": "you did NOT hear this from me",
+      "body": "BETS. Pike's requal file: fail, fail, fail, pass. I stamped the pass. He cried, Bets. In uniform. If this goes on the Watercooler I am putting you on the parking-floor rota for life. -- I.",
+      "fact": "leverage_desmond_pike"
+    },
+    {
+      "from": "Corwin Bellamy",
+      "subject": "Floor 12 numbers",
+      "body": "Bettina, I need the Floor 12 sentiment numbers gala-ready by 03:00. If they can't be gala-ready, make them gala-adjacent. Investors respond to adjacent. -- C.B., VP OE. Live Higher."
+    },
+    {
+      "from": "THE WATERCOOLER (anon tip)",
+      "subject": "BIRD WATCH",
+      "body": "Anonymous tip: one guest on tonight's First Light list is attending dark. No lace. No door scan. Personal invitation from Director Vale. Arrived by the guest express at 21:30. Mask: unknown. Who goes to a party they can't be seen at?",
+      "fact": "dark_guest"
+    },
+    {
+      "from": "Pim",
+      "subject": "re: smoke?",
+      "body": "yes. 00:10. bring the gossip. we're on a break but i'm not made of stone. -- p"
+    }
+  ],
+  "secret": "She runs THE WATERCOOLER, the anonymous gossip channel everyone on 97 to 99 reads and pretends not to."
+}

@@ -112,12 +112,31 @@ public sealed partial class Night
 	/** Things that went wrong with the authored night (unreachable spots); `ghl sim run` lists them. */
 	public List<string> Problems { get; } = [];
 
-	/** Whether this agent may enter the cell: open floor, and for locked doors a keycard. */
+	/**
+	 * Whether this agent may enter the cell: open floor, and for locked doors a keycard, or (for a
+	 * resident going about their night) a door into or out of the room their schedule takes them
+	 * to: the janitor knows the code to the rooms he cleans. Your hosts get no such favour.
+	 */
 	internal bool Passable(Agent a, Cell c)
 	{
 		if (!Floor.Open(c)) return false;
 		var d = Floor.DoorAt(c);
-		return d < 0 || World.Doors[d].Roles.Contains(a.Role) || DoorOpen[d] > 0;
+		if (d < 0 || World.Doors[d].Roles.Contains(a.Role) || DoorOpen[d] > 0) return true;
+		if (a.Kind != AgentKind.Resident || a.Mode == Mode.Possessed) return false;
+		var rooms = DoorRooms(d);
+		return rooms.Contains(a.ActRoom) || rooms.Contains(Floor.RoomAt(a.Cell));
+	}
+
+	readonly Dictionary<int, int[]> _doorRooms = [];
+
+	/** The rooms on either side of a locked door. */
+	int[] DoorRooms(int d)
+	{
+		if (_doorRooms.TryGetValue(d, out var r)) return r;
+		var at = World.Doors[d].At;
+		r = [.. new[] { 0, 2, 4, 6 }.Select(k => Floor.RoomAt(at + ((Dir8)k).Step())).Where(x => x >= 0).Distinct()];
+		_doorRooms[d] = r;
+		return r;
 	}
 
 	/** One agent's decision for this tick. */
@@ -240,7 +259,7 @@ public sealed partial class Night
 		var d = Floor.DoorAt(next);
 		if (d >= 0 && DoorOpen[d] == 0)
 		{
-			if (!Passable(a, next) && !World.Doors[d].Roles.Contains(a.Role))
+			if (!Passable(a, next))
 			{
 				WalkTo(a, a.Goal);
 				if (a.Path.Count == 0) a.PathAt = 0;
