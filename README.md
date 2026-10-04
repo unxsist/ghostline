@@ -1,0 +1,41 @@
+# GHOSTLINE
+
+*You have no body. You have until dawn.*
+
+A top-down pixel-art immersive sim. You're an augmented agent sent into a vertical arcology to kill
+a waking AI before dawn. At 22:03 you're shot dead, every loop. The AI catches your mind in the
+implant mesh, and until 05:00 you hop between the arcology's residents and machines to find out who
+betrayed you. Then the AI wakes, and the night starts over. Only you and the AI remember.
+
+A love letter to Deus Ex, with Dungeon Keeper's possession, Black & White's learning creature and
+Medal of Honor's set pieces. Godot 4.7 (.NET), everything made in code: art, sound, words.
+
+## Play the latest build
+
+Every push to `main` builds macOS, Windows and Linux: see the **latest** release on GitHub.
+
+- **macOS** (universal: Apple Silicon and Intel): unzip, then once in Terminal:
+  `xattr -cr GHOSTLINE.app` (the app is ad-hoc signed, not notarised), then open it.
+- **Windows**: unzip and run `GHOSTLINE.exe` (SmartScreen: More info → Run anyway).
+- **Linux**: unzip and run `./GHOSTLINE.x86_64`.
+
+## Build it yourself
+
+```bash
+scripts/check.sh                 # sim build + tests + content validation + Godot C# build
+godot-net --path godot           # run the game (Godot 4.7.2 .NET)
+scripts/export.sh                # export all three platforms into build/dist
+```
+
+The design and its decisions: [docs/DESIGN.md](docs/DESIGN.md). The story bible:
+[docs/writing/BIBLE.md](docs/writing/BIBLE.md).
+
+## Layout
+
+```
+sim/      plain .NET 10: the deterministic night (Ghostline.Sim), basics (Ghostline.Core),
+          procedural pixel art (Ghostline.PixelGen), the `ghl` CLI, tests
+content/  the authored world as JSONC: floors, residents, terminals, facts, the AI's lines
+godot/    the Godot project: presentation, input, UI (C#)
+scripts/  check, export, content sync
+```

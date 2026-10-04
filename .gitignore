@@ -1,0 +1,13 @@
+# .NET
+bin/
+obj/
+*.user
+# Godot
+godot/.godot/
+godot/.mono/
+godot/data/
+*.translation
+# builds and scratch
+build/
+dist/
+.DS_Store

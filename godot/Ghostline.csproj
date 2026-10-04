@@ -1,0 +1,18 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RootNamespace>Ghostline</RootNamespace>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Godot's generated code trips a few nullable checks; keep the rest strict. -->
+    <NoWarn>$(NoWarn);CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The night itself (sim/): plain .NET, tested headless with `dotnet test`. -->
+    <ProjectReference Include="../sim/Ghostline.Core/Ghostline.Core.csproj" />
+    <ProjectReference Include="../sim/Ghostline.Sim/Ghostline.Sim.csproj" />
+    <ProjectReference Include="../sim/Ghostline.PixelGen/Ghostline.PixelGen.csproj" />
+  </ItemGroup>
+</Project>

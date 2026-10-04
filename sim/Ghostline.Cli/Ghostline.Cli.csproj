@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- `ghl`: content checks, headless nights, art previews. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ghl</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Ghostline.Core/Ghostline.Core.csproj" />
+    <ProjectReference Include="../Ghostline.Sim/Ghostline.Sim.csproj" />
+    <ProjectReference Include="../Ghostline.PixelGen/Ghostline.PixelGen.csproj" />
+  </ItemGroup>
+</Project>

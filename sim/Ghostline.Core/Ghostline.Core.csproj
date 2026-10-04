@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Deterministic basics: integer math, RNG, hashing, the night clock, JSON content reading. -->
+</Project>

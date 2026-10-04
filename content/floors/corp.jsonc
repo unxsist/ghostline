@@ -1,0 +1,78 @@
+// The corporate floor: the demo's whole world. One cell is one metre, drawn 16 px.
+// Legend: # wall, w exterior window (wall), . floor, , threshold (walkable room boundary),
+// + door, D locked door (see "doors"), = glass (blocks movement, not sight),
+// V atrium void (blocks movement, not sight), b glass bridge (walkable), E elevator, S stairs.
+{
+  "id": "corp",
+  "map": [
+    "###############w###w###w###w###w###w###w###w###w###w###w###w####",
+    "#............#.............#............#..........#...........#",
+    "#............#.............#............#..........#...........#",
+    "#............#.............#............#..........#...........#",
+    "#............+.............#............#..........#...........#",
+    "#............#.............#............#..........#...........#",
+    "#............#.............#............#..........#...........#",
+    "####################+############D#######=====+====######+######",
+    "#............#.................................................#",
+    "#............+.................................................#",
+    "#............#....============================..################",
+    "#............#....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..#..............#",
+    "##############....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..#..............#",
+    "#............#....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..#..............#",
+    "#............#....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..D..............#",
+    "#EE..........,....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..#..............#",
+    "#EE..........,....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..#..............#",
+    "#EE..........,....bbbbbbbbbbbbbbbbbbbbbbbbbbbb..#..............#",
+    "#EE..........,....bbbbbbbbbbbbbbbbbbbbbbbbbbbb..#..............#",
+    "#EE..........,....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..################",
+    "#EE..........,....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..#..............#",
+    "#............#....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..#..............#",
+    "#............#....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..#..............#",
+    "#............#....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..D..............#",
+    "##############....=VVVVVVVVVVVVVVVVVVVVVVVVVV=..#..............#",
+    "#.SSSSS......#....============================..#..............#",
+    "#.SSSSS......+..................................#..............#",
+    "#.SSSSS......#..................................#..............#",
+    "#.SSSSS......############+##########+#########+#################",
+    "#.SSSSS......#...............................#.................#",
+    "##############...............................#.................#",
+    "#............#...............................#.................#",
+    "#............+...............................#.................#",
+    "#............#...............................#.................#",
+    "#............#...............................#.................#",
+    "###############w###w###w###w###w###w###w###w###w###w###w###w####"
+  ],
+  // Rooms are flood-filled from their seed cell; walls, doors, glass and thresholds bound them.
+  "rooms": [
+    { "id": "lobby",       "name": "Elevator Lobby",   "seed": [6, 18],  "floor": "marble" },
+    { "id": "washroom",    "name": "Washroom",         "seed": [5, 3],   "floor": "tile" },
+    { "id": "janitor",     "name": "Janitor's Closet", "seed": [5, 9],   "floor": "concrete" },
+    { "id": "stairwell",   "name": "Stairwell",        "seed": [9, 27],  "floor": "concrete" },
+    { "id": "break_room",  "name": "Break Room",       "seed": [6, 32],  "floor": "tile" },
+    { "id": "exec_a",      "name": "Executive Office A", "seed": [20, 3], "floor": "carpet" },
+    { "id": "exec_b",      "name": "Executive Office B", "seed": [33, 3], "floor": "carpet" },
+    { "id": "meeting",     "name": "Meeting Room",     "seed": [45, 3],  "floor": "carpet" },
+    { "id": "director",    "name": "Director's Suite", "seed": [57, 3],  "floor": "carpet" },
+    { "id": "ring",        "name": "Atrium Ring",      "seed": [16, 9],  "floor": "marble" },
+    { "id": "server",      "name": "Server Room",      "seed": [55, 14], "floor": "grate" },
+    { "id": "security",    "name": "Security Office",  "seed": [55, 23], "floor": "concrete" },
+    { "id": "open_office", "name": "Open Office",      "seed": [30, 31], "floor": "carpet" },
+    { "id": "archive",     "name": "Archive",          "seed": [54, 31], "floor": "tile" }
+  ],
+  // Locked doors: open for these roles' keycards, or for anyone who knows the code fact.
+  "doors": [
+    { "id": "door_exec_b",   "at": [33, 7],  "roles": ["exec"],     "code": "code_exec_b" },
+    { "id": "door_server",   "at": [48, 14], "roles": ["netops", "security"], "code": "code_server" },
+    { "id": "door_security", "at": [48, 23], "roles": ["security"], "code": "code_security" }
+  ],
+  // Cameras: possessable once you know the camera network (fact "camnet"). Facing is 8-way.
+  "cameras": [
+    { "id": "cam_lobby",       "at": [11, 13], "facing": "SW" },
+    { "id": "cam_ring_n",      "at": [30, 8],  "facing": "S" },
+    { "id": "cam_ring_e",      "at": [47, 11], "facing": "S" },
+    { "id": "cam_ring_s",      "at": [30, 27], "facing": "N" },
+    { "id": "cam_open_office", "at": [14, 29], "facing": "SE" },
+    { "id": "cam_server",      "at": [61, 11], "facing": "SW" },
+    { "id": "cam_security",    "at": [61, 20], "facing": "SW" }
+  ]
+}

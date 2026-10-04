@@ -1,0 +1,35 @@
+; GHOSTLINE: a top-down pixel-art immersive sim about possession in a time-looped arcology.
+; The world renders into a 640x360 pixel viewport (World view); the UI renders crisp above it.
+config_version=5
+
+[application]
+
+config/name="GHOSTLINE"
+config/description="You have no body. You have until dawn."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.03, 0.04, 0.06, 1)
+boot_splash/show_image=false
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1600
+window/size/window_height_override=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[dotnet]
+
+project/assembly_name="Ghostline"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true
+environment/defaults/default_clear_color=Color(0.03, 0.04, 0.06, 1)

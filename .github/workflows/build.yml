@@ -1,0 +1,95 @@
+# Build GHOSTLINE on every push to main: test the sim, export macOS (universal, ad-hoc signed),
+# Windows and Linux, upload them as artifacts and as the rolling "latest" pre-release.
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Test the sim
+        run: |
+          dotnet build sim/Ghostline.sln -c Release -warnaserror
+          dotnet test sim/Ghostline.sln -c Release --no-build
+          dotnet run --project sim/Ghostline.Cli -c Release --no-build -- content validate content
+
+      - name: Cache Godot (.NET) and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-mono-v1
+
+      - name: Install Godot (.NET) and export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot && cd ~/godot
+          curl -fsSL -o editor.zip "$base/Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64.zip"
+          unzip -q editor.zip && rm editor.zip
+          curl -fsSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz"
+          unzip -q templates.tpz && rm templates.tpz
+          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable.mono
+          mkdir -p "$dest"
+          # Keep only the desktop templates we export with (the full set is 1.2 GB).
+          cd templates
+          mv version.txt macos.zip linux_release.x86_64 linux_debug.x86_64 \
+             windows_release_x86_64.exe windows_debug_x86_64.exe \
+             windows_release_x86_64_console.exe windows_debug_x86_64_console.exe "$dest"/ 2>/dev/null || true
+          cd .. && rm -rf templates
+          ls -la "$dest"
+
+      - name: Export macOS, Windows, Linux
+        run: |
+          GODOT=~/godot/Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64/Godot_v${GODOT_VERSION}-stable_mono_linux.x86_64
+          scripts/export.sh "$GODOT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GHOSTLINE-macos
+          path: build/dist/GHOSTLINE-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GHOSTLINE-windows
+          path: build/dist/GHOSTLINE-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GHOSTLINE-linux
+          path: build/dist/GHOSTLINE-linux.zip
+
+      - name: Publish the rolling "latest" pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse --short HEAD)
+          notes="Build ${sha} ($(date -u +'%Y-%m-%d %H:%M UTC')): $(git log -1 --pretty=%s)
+
+          macOS: unzip, then run \`xattr -cr GHOSTLINE.app\` once in Terminal (the app is ad-hoc signed, not notarised), then open it."
+          gh release delete latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create latest build/dist/*.zip --prerelease --title "GHOSTLINE latest (${sha})" --notes "$notes" --target "$GITHUB_SHA"

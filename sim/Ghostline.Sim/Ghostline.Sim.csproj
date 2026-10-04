@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The night: world, residents, possession, mesh, alert, loops. Plain .NET, no Godot. -->
+  <ItemGroup>
+    <ProjectReference Include="../Ghostline.Core/Ghostline.Core.csproj" />
+  </ItemGroup>
+</Project>
