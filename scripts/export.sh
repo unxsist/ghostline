@@ -14,4 +14,8 @@ rm -rf build && mkdir -p build/macos build/windows build/linux build/dist
 cp build/macos/GHOSTLINE.zip build/dist/GHOSTLINE-macos.zip
 (cd build/windows && zip -qr ../dist/GHOSTLINE-windows.zip .)
 (cd build/linux && chmod +x GHOSTLINE.x86_64 && zip -qr ../dist/GHOSTLINE-linux.zip .)
+# An export without the game's C# assemblies still "succeeds" with a warning: refuse it.
+for z in build/dist/*.zip; do
+  unzip -l "$z" | grep -q "Ghostline.dll" || { echo "error: $z has no Ghostline.dll (the .NET export failed)"; exit 1; }
+done
 ls -la build/dist
