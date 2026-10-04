@@ -37,9 +37,9 @@ jobs:
           dotnet test sim/Ghostline.sln -c Release --no-build
           dotnet run --project sim/Ghostline.Cli -c Release --no-build -- content validate content
 
-      - name: Cache Godot (.NET) and export templates
+      - name: Restore Godot (.NET) and export templates
         id: godot-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/godot
@@ -64,6 +64,16 @@ jobs:
              windows_release_x86_64_console.exe windows_debug_x86_64_console.exe "$dest"/ 2>/dev/null || true
           cd .. && rm -rf templates
           ls -la "$dest"
+
+      # Saved straight away, so a failing export later doesn't throw the 1.2 GB download away.
+      - name: Save Godot (.NET) and export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: ${{ steps.godot-cache.outputs.cache-primary-key }}
 
       - name: Export macOS, Windows, Linux
         run: |
