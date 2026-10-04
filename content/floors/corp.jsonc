@@ -46,16 +46,16 @@
   "rooms": [
     { "id": "lobby",       "name": "Elevator Lobby",   "seed": [6, 18],  "floor": "marble" },
     { "id": "washroom",    "name": "Washroom",         "seed": [5, 3],   "floor": "tile" },
-    { "id": "janitor",     "name": "Janitor's Closet", "seed": [5, 9],   "floor": "concrete" },
+    { "id": "janitor", "allowed": ["janitor"],     "name": "Janitor's Closet", "seed": [5, 9],   "floor": "concrete" },
     { "id": "stairwell",   "name": "Stairwell",        "seed": [9, 27],  "floor": "concrete" },
     { "id": "break_room",  "name": "Break Room",       "seed": [6, 32],  "floor": "tile" },
     { "id": "exec_a",      "name": "Executive Office A", "seed": [20, 3], "floor": "carpet" },
-    { "id": "exec_b",      "name": "Executive Office B", "seed": [33, 3], "floor": "carpet" },
+    { "id": "exec_b", "allowed": ["exec"],      "name": "Executive Office B", "seed": [33, 3], "floor": "carpet" },
     { "id": "meeting",     "name": "Meeting Room",     "seed": [45, 3],  "floor": "carpet" },
-    { "id": "director",    "name": "Director's Suite", "seed": [57, 3],  "floor": "carpet" },
+    { "id": "director", "allowed": ["exec"],    "name": "Director's Suite", "seed": [57, 3],  "floor": "carpet" },
     { "id": "ring",        "name": "Atrium Ring",      "seed": [16, 9],  "floor": "marble" },
-    { "id": "server",      "name": "Server Room",      "seed": [55, 14], "floor": "grate" },
-    { "id": "security",    "name": "Security Office",  "seed": [55, 23], "floor": "concrete" },
+    { "id": "server", "allowed": ["netops", "security"],      "name": "Server Room",      "seed": [55, 14], "floor": "grate" },
+    { "id": "security", "allowed": ["security"],    "name": "Security Office",  "seed": [55, 23], "floor": "concrete" },
     { "id": "open_office", "name": "Open Office",      "seed": [30, 31], "floor": "carpet" },
     { "id": "archive",     "name": "Archive",          "seed": [54, 31], "floor": "tile" }
   ],
@@ -65,6 +65,52 @@
     { "id": "door_server",   "at": [48, 14], "roles": ["netops", "security"], "code": "code_server" },
     { "id": "door_security", "at": [48, 23], "roles": ["security"], "code": "code_security" }
   ],
+
+  // Furniture and machines, from the catalogue in content/props.jsonc. "at" is the top-left cell.
+  "props": [
+    { "id": "reception_desk", "at": [6, 15] }, { "id": "plant", "at": [11, 14] }, { "id": "plant", "at": [11, 22] },
+    { "id": "plant", "at": [3, 22] }, { "id": "sofa", "at": [7, 22] }, { "id": "neon_sign", "at": [6, 12] },
+    { "id": "toilet", "at": [2, 1] }, { "id": "toilet", "at": [4, 1] }, { "id": "toilet", "at": [6, 1] },
+    { "id": "sink", "at": [9, 1] }, { "id": "sink", "at": [11, 1] },
+    { "id": "cleaning_cart", "at": [3, 9] }, { "id": "mop_bucket", "at": [6, 8] }, { "id": "crate", "at": [10, 8] }, { "id": "crate", "at": [11, 8] },
+    { "id": "plant", "at": [11, 25] },
+    { "id": "vending_machine", "at": [2, 31] }, { "id": "coffee_machine", "at": [4, 31] }, { "id": "water_cooler", "at": [6, 31] },
+    { "id": "coffee_table", "at": [5, 33] }, { "id": "sofa", "at": [8, 34] }, { "id": "armchair", "at": [11, 33] }, { "id": "trash_bin", "at": [11, 31] },
+    { "id": "plant", "at": [14, 1] }, { "id": "filing_cabinet", "at": [16, 1] }, { "id": "desk_exec", "at": [19, 3] }, { "id": "armchair", "at": [24, 5] }, { "id": "plant", "at": [26, 1] },
+    { "id": "filing_cabinet", "at": [29, 1] }, { "id": "filing_cabinet", "at": [30, 1] }, { "id": "desk_exec", "at": [33, 3] }, { "id": "plant", "at": [39, 1] }, { "id": "armchair", "at": [38, 5] },
+    { "id": "meeting_table", "at": [44, 3] }, { "id": "whiteboard", "at": [42, 1] }, { "id": "plant", "at": [50, 1] },
+    { "id": "desk_exec", "at": [57, 2] }, { "id": "sofa", "at": [53, 5] }, { "id": "plant", "at": [52, 1] }, { "id": "plant", "at": [62, 1] }, { "id": "champagne_cart", "at": [61, 5] },
+    { "id": "plant", "at": [62, 9] },
+    { "id": "server_rack", "at": [51, 12] }, { "id": "server_rack", "at": [53, 12] }, { "id": "server_rack", "at": [55, 12] }, { "id": "server_rack", "at": [57, 12] }, { "id": "server_rack", "at": [59, 12] },
+    { "id": "server_rack", "at": [51, 15] }, { "id": "server_rack", "at": [53, 15] }, { "id": "server_rack", "at": [55, 15] }, { "id": "server_rack", "at": [57, 15] }, { "id": "server_rack", "at": [59, 15] },
+    { "id": "cctv_wall", "at": [54, 20] }, { "id": "desk", "at": [54, 22] }, { "id": "filing_cabinet", "at": [61, 25] }, { "id": "filing_cabinet", "at": [61, 26] }, { "id": "plant", "at": [50, 26] },
+    { "id": "desk", "at": [16, 30] }, { "id": "desk", "at": [20, 30] }, { "id": "desk", "at": [24, 30] }, { "id": "desk", "at": [28, 30] }, { "id": "desk", "at": [32, 30] }, { "id": "desk", "at": [36, 30] }, { "id": "desk", "at": [40, 30] },
+    { "id": "desk", "at": [16, 33] }, { "id": "desk", "at": [20, 33] }, { "id": "desk", "at": [24, 33] }, { "id": "desk", "at": [28, 33] }, { "id": "desk", "at": [32, 33] }, { "id": "desk", "at": [36, 33] }, { "id": "desk", "at": [40, 33] },
+    { "id": "printer", "at": [44, 29] }, { "id": "plant", "at": [44, 34] }, { "id": "water_cooler", "at": [14, 34] },
+    { "id": "filing_cabinet", "at": [48, 30] }, { "id": "filing_cabinet", "at": [49, 30] }, { "id": "filing_cabinet", "at": [50, 30] }, { "id": "filing_cabinet", "at": [52, 30] }, { "id": "filing_cabinet", "at": [53, 30] },
+    { "id": "filing_cabinet", "at": [48, 33] }, { "id": "filing_cabinet", "at": [49, 33] }, { "id": "filing_cabinet", "at": [50, 33] }, { "id": "crate", "at": [61, 34] }
+  ],
+  // Terminals (their mail lives in content/terminals.jsonc).
+  "terminals": [
+    { "id": "term_reception", "at": [9, 15] }, { "id": "term_exec_a", "at": [21, 3] }, { "id": "term_exec_b", "at": [35, 3] },
+    { "id": "term_director", "at": [59, 2] }, { "id": "term_server", "at": [61, 17] }, { "id": "term_open_office_1", "at": [18, 30] },
+    { "id": "term_open_office_2", "at": [34, 33] }, { "id": "term_archive", "at": [60, 30] }, { "id": "term_security_cctv", "at": [56, 22] }
+  ],
+  // Ceiling lights: colour preset, radius in cells, and whether they cast shadows.
+  "lights": [
+    { "at": [6, 17], "color": "cool", "radius": 9, "shadows": true }, { "at": [6, 3], "color": "cool", "radius": 6 },
+    { "at": [6, 10], "color": "warm", "radius": 5, "flicker": true }, { "at": [8, 27], "color": "dim", "radius": 6 },
+    { "at": [6, 32], "color": "warm", "radius": 7, "shadows": true }, { "at": [20, 4], "color": "warm", "radius": 8, "shadows": true },
+    { "at": [33, 4], "color": "warm", "radius": 8 }, { "at": [45, 3], "color": "cool", "radius": 7 }, { "at": [57, 3], "color": "warm", "radius": 8 },
+    { "at": [16, 9], "color": "cool", "radius": 7 }, { "at": [30, 9], "color": "cool", "radius": 8, "shadows": true }, { "at": [46, 9], "color": "cool", "radius": 7 },
+    { "at": [58, 9], "color": "cool", "radius": 6 }, { "at": [16, 26], "color": "cool", "radius": 7 }, { "at": [31, 27], "color": "cool", "radius": 8, "shadows": true },
+    { "at": [47, 18], "color": "cool", "radius": 7, "shadows": true }, { "at": [31, 17], "color": "neon", "radius": 12 },
+    { "at": [55, 14], "color": "server", "radius": 9, "shadows": true }, { "at": [55, 23], "color": "green", "radius": 8, "shadows": true },
+    { "at": [19, 31], "color": "cool", "radius": 8 }, { "at": [29, 31], "color": "cool", "radius": 8, "shadows": true }, { "at": [39, 31], "color": "cool", "radius": 8 },
+    { "at": [54, 31], "color": "dim", "radius": 8 }
+  ],
+  // The opening: where the agent steps out, where the shot comes from, the way up to the gala.
+  "opening": { "agent_spawn": [3, 17], "agent_mark": [10, 17], "shooter_spawn": [14, 26], "shooter_mark": [24, 17], "exit_up": [4, 27] },
   // Cameras: possessable once you know the camera network (fact "camnet"). Facing is 8-way.
   "cameras": [
     { "id": "cam_lobby",       "at": [11, 13], "facing": "SW" },

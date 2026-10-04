@@ -1,0 +1,7 @@
+// How long the night feels. The opening (22:00-22:03, alive in your own body) runs slow; the rest
+// of the night (22:03-05:00) is compressed into a short real-time loop. The slice tunes these.
+{
+  "opening_real_seconds": 50,
+  "night_real_seconds": 600,
+  "seed": 1987
+}
