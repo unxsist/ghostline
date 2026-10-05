@@ -20,7 +20,7 @@ public static class SfxBank
 	[
 		("hop", 3), ("land", 2), ("lockout", 1), ("struggle", 2), ("shot", 2), ("step", 8), ("door", 2),
 		("keypad", 1), ("denied", 1), ("fact", 2), ("ai", 6), ("alert", 1), ("purge", 1), ("card", 1),
-		("ui", 1), ("thunder", 3),
+		("ui", 1), ("thunder", 3), ("gunfire", 3), ("punch", 3), ("fall", 2), ("pickup", 1), ("kill", 2),
 	];
 
 	public static readonly string[] City = ["siren", "horn", "chime"];
@@ -48,6 +48,11 @@ public static class SfxBank
 			"card" => Card(),
 			"ui" => Ui(),
 			"thunder" => Thunder(seed, variant),
+			"gunfire" => Gunfire(seed, variant),
+			"punch" => Punch(seed, variant),
+			"fall" => Fall(seed, variant),
+			"pickup" => Pickup(seed),
+			"kill" => Kill(seed, variant),
 			_ => throw new ArgumentException($"no sound {name}"),
 		};
 		return new Clip(variant == 0 ? name : $"{name}_{variant}", t, Rate);
@@ -272,6 +277,134 @@ public static class SfxBank
 		var verb = new Freeverb(Rate, 0.82, 0.5, predelay: 0.014, lowCut: 180, highCut: 6000);
 		// The crack's inter-sample peaks run about 1 dB over its samples: a lower ceiling.
 		return FxRun.WithReverb(slap, verb, 0.5, 1.6, Rate).Trim(Rate).Level(-13, 0.7);
+	}
+
+	/** A guard's sidearm, unsuppressed: a hard crack, a chest punch of low end, the floor ringing with it. */
+	static Track Gunfire(ulong seed, int variant)
+	{
+		var t0 = new Track((int)(0.35 * Rate));
+		var bp = new Svf(Rate, 1900 + variant * 250, 0.7);
+		var hp = new Svf(Rate, 500, 0.7);
+		var lp = new Svf(Rate, 900, 0.7);
+		double ph = 0;
+		for (var k = 0; k < t0.Length; k++)
+		{
+			var t = T(k);
+			var w = Dsp.Hash(k, seed);
+			var crack = hp.Hp(bp.Bp(w)) * Math.Exp(-t / 0.007) * 3.2;
+			var blast = lp.Lp(w) * Math.Exp(-t / 0.05) * 1.4;
+			ph += (44 + 120 * Math.Exp(-t / 0.02)) / Rate;
+			var boom = Dsp.Sin1(ph) * Math.Exp(-t / 0.11) * 1.3;
+			t0.Add(k, Dsp.Tanh((crack + blast + boom) * 2.2) * Math.Min(1, t / 0.0002));
+		}
+		// A brass casing bouncing on stone, twice.
+		foreach (var (at, v) in new[] { (0.16 + variant * 0.01, 0.12), (0.24 + variant * 0.013, 0.07) })
+		{
+			var s = (int)(at * Rate);
+			var res = new[] { new Svf(Rate, 5200, 30), new Svf(Rate, 7900, 34) };
+			for (var k = 0; k < (int)(0.05 * Rate); k++)
+			{
+				var hit = Dsp.Hash(k, seed + (ulong)s) * Math.Exp(-T(k) / 0.0006);
+				var y = 0.0;
+				foreach (var r in res) y += r.Bp(hit);
+				t0.Add(s + k, y * v);
+			}
+		}
+		var verb = new Freeverb(Rate, 0.86, 0.45, predelay: 0.018, lowCut: 120, highCut: 7000);
+		return FxRun.WithReverb(t0, verb, 0.6, 1.9, Rate).Trim(Rate).Level(-11, 0.7);
+	}
+
+	/** A fist: the cloth swish of the swing, then a short meaty thud with a crack on top. */
+	static Track Punch(ulong seed, int variant)
+	{
+		var t0 = new Track((int)(0.3 * Rate));
+		var swish = new Svf(Rate, 900, 1.2);
+		var meat = new Svf(Rate, 260 + variant * 40, 1.6);
+		var crackBp = new Svf(Rate, 3400 - variant * 300, 1.4);
+		const double hitAt = 0.07;
+		double ph = 0;
+		for (var k = 0; k < t0.Length; k++)
+		{
+			var t = T(k);
+			var w = Dsp.Hash(k, seed);
+			if ((k & 15) == 0) swish.Set(600 + 2400 * Math.Min(1, t / hitAt), 1.2);
+			var sw = t < hitAt ? swish.Bp(w) * Math.Pow(t / hitAt, 2) * 0.35 : 0;
+			var u = t - hitAt;
+			var y = sw;
+			if (u >= 0)
+			{
+				ph += (70 + 90 * Math.Exp(-u / 0.012)) / Rate;
+				y += Dsp.Sin1(ph) * Math.Exp(-u / 0.045) * 1.1;
+				y += meat.Bp(w) * Math.Exp(-u / 0.02) * 1.6;
+				y += crackBp.Bp(Dsp.Hash(k, seed + 3)) * Math.Exp(-u / 0.004) * 1.2;
+			}
+			t0.Add(k, Dsp.Tanh(y * 1.6));
+		}
+		return Small(t0, 0.35, 0.12).Trim(Rate).Level(-14);
+	}
+
+	/** A body meeting the floor: a heavy soft thump, a second smaller one, cloth settling. */
+	static Track Fall(ulong seed, int variant)
+	{
+		var t0 = new Track((int)(0.7 * Rate));
+		var lp = new Svf(Rate, 420, 0.8);
+		var cloth = new Svf(Rate, 1800, 0.7);
+		foreach (var (at, v, hz) in new[] { (0.0, 1.0, 58.0), (0.13 + variant * 0.03, 0.55, 74.0) })
+		{
+			var s = (int)(at * Rate);
+			double ph = 0;
+			for (var k = 0; k < (int)(0.35 * Rate); k++)
+			{
+				var t = T(k);
+				ph += (hz + 40 * Math.Exp(-t / 0.02)) / Rate;
+				var y = Dsp.Sin1(ph) * Math.Exp(-t / 0.08) + lp.Lp(Dsp.Hash(k, seed + (ulong)s)) * Math.Exp(-t / 0.03) * 1.8;
+				t0.Add(s + k, y * v * Math.Min(1, t / 0.002));
+			}
+		}
+		for (var k = 0; k < (int)(0.5 * Rate); k++)
+		{
+			var t = T(k);
+			t0.Add(k + (int)(0.08 * Rate), cloth.Bp(Dsp.Hash(k, seed + 7)) * Math.Exp(-t / 0.12) * 0.12);
+		}
+		return Small(t0, 0.4, 0.15).Trim(Rate).Level(-16);
+	}
+
+	/** Picking up a gun: a magazine checked (a rattle and seat), the slide racked back and slammed home. */
+	static Track Pickup(ulong seed)
+	{
+		var t0 = new Track((int)(0.6 * Rate));
+		foreach (var (at, v, f) in new[] { (0.0, 0.5, 2600.0), (0.05, 0.4, 3300.0), (0.22, 0.8, 2100.0), (0.33, 1.0, 1700.0) })
+		{
+			var s = (int)(at * Rate);
+			var res = new[] { new Svf(Rate, f, 16), new Svf(Rate, f * 1.53, 18), new Svf(Rate, f * 2.31, 20) };
+			for (var k = 0; k < (int)(0.09 * Rate); k++)
+			{
+				var t = T(k);
+				var hit = Dsp.Hash(k, seed + (ulong)s) * Math.Exp(-t / 0.0012);
+				var y = hit * 0.3 + Dsp.Sin1(90 * t) * Math.Exp(-t / 0.02) * 0.3;
+				foreach (var r in res) y += r.Bp(hit) * 0.9;
+				t0.Add(s + k, y * v);
+			}
+		}
+		return Small(t0, 0.3, 0.1).Trim(Rate).Level(-17);
+	}
+
+	/** Someone goes down for good: a sub drop and a glassy mesh sting, the AI noticing. */
+	static Track Kill(ulong seed, int variant)
+	{
+		var t0 = new Track((int)(0.9 * Rate));
+		double ph = 0, pg = 0;
+		var bp = new Svf(Rate, 2400 + variant * 300, 6);
+		for (var k = 0; k < t0.Length; k++)
+		{
+			var t = T(k);
+			ph += (38 + 80 * Math.Exp(-t / 0.06)) / Rate;
+			var sub = Dsp.Sin1(ph) * Math.Exp(-t / 0.25) * 0.9;
+			pg += (1480 - 500 * Math.Min(1, t / 0.4)) * (1 + variant * 0.06) / Rate;
+			var sting = (Dsp.Sin1(pg) * 0.5 + bp.Bp(Dsp.Hash(k, seed)) * 0.6) * Math.Exp(-t / 0.18) * Math.Min(1, t / 0.004);
+			t0.Add(k, sub + sting * 0.6, sub + sting * 0.45);
+		}
+		return Small(t0, 0.6, 0.25).Trim(Rate).Level(-15);
 	}
 
 	/** Shoes on stone: a heel strike (click and thud), a toe scuff, a little marble room. */
