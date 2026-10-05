@@ -47,7 +47,7 @@ public partial class Session
 		}
 		else if (host != null && _def.Floor.RoomAt(host.Cell) == security && cctv >= 0)
 		{
-			Objective("Pull tonight's camera footage from the archive.");
+			Objective("Pull tonight's footage (E at the archive).");
 			Mark(CellAt(_def.Terminals[cctv].At, 1.4f), "CCTV ARCHIVE", GoalCol, from);
 		}
 		else if (secDoor != null && host != null && (secDoor.Roles.Contains(host.Role) || _meta.Knows(secDoor.Code)))
@@ -57,7 +57,7 @@ public partial class Session
 		}
 		else if (secDoor != null)
 		{
-			Objective("Find who shot you. Security keeps the camera archive, and only guards get in: hop into one (SPACE).");
+			Objective("Get into Security. Only guards can: hop into one (SPACE).");
 			Mark(CellAt(secDoor.At, 1.2f), "SECURITY", GoalCol, from);
 			// Every guard you could take, nearest first.
 			var guards = new List<Agent>();
