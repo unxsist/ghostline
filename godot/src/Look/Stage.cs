@@ -19,6 +19,7 @@ public partial class Stage : Node3D
 	WorldDef _def = null!;
 	readonly List<ShaderMaterial> _cutaway = [];
 	readonly List<(Node3D Panel, MeshInstance3D Led, int Door, bool Horizontal, Vector3 Closed)> _doors = [];
+	bool[] _ledOpen = [];
 	DirectionalLight3D _moon = null!;
 	ShaderMaterial _skyline = null!;
 	double _nextFlash = 6;
@@ -252,11 +253,12 @@ public partial class Stage : Node3D
 		var led = new MeshInstance3D
 		{
 			Mesh = new BoxMesh { Size = new Vector3(0.1f, 0.1f, 0.1f) },
-			MaterialOverride = LedMat(new Color(1f, 0.15f, 0.1f)),
+			MaterialOverride = LedMat(false),
 			Position = closed + new Vector3(horizontal ? 0.55f : 0, 1.5f, horizontal ? 0 : 0.55f) + (horizontal ? new Vector3(0, 0, 0.12f) : new Vector3(0.12f, 0, 0)),
 		};
 		AddChild(led);
 		_doors.Add((panel, led, f.DoorAt(new Cell(x, y)), horizontal, closed));
+		_ledOpen = new bool[_doors.Count];
 	}
 
 	// ------------------------------------------------------------------ the atrium
@@ -428,12 +430,12 @@ public partial class Stage : Node3D
 				AddChild(new OmniLight3D { Position = pos + new Vector3(0, -3, 0), LightColor = color, LightEnergy = 1.2f, OmniRange = l.Radius * 0.7f, LightVolumetricFogEnergy = 0f });
 				continue;
 			}
-			// A pendant over the room: a cone of light down through the haze, soft-edged, with shadows.
+			// A pendant over the room: a cone of light down through the haze; only the lights the map asks for cast shadows.
 			var spot = new SpotLight3D
 			{
 				Position = pos, RotationDegrees = new Vector3(-90, 0, 0), LightColor = color, LightEnergy = energy,
 				SpotRange = 7f, SpotAngle = 66f, SpotAngleAttenuation = 1.2f, SpotAttenuation = 0.9f,
-				ShadowEnabled = true, ShadowBlur = 1.5f, LightVolumetricFogEnergy = 0.12f, LightSize = 0.15f, LightSpecular = 0f,
+				ShadowEnabled = l.Shadows, ShadowBlur = 1.5f, LightVolumetricFogEnergy = 0.12f, LightSize = 0.15f, LightSpecular = 0f,
 			};
 			if (l.Flicker) _flicker.Add(spot);
 			AddChild(spot);
@@ -452,7 +454,7 @@ public partial class Stage : Node3D
 			switch (p.Kind.Id)
 			{
 				case "desk_exec":
-					AddChild(new OmniLight3D { Position = new Vector3(p.At.X + p.Kind.W - 0.35f, 1.3f, p.At.Y + 0.3f), LightColor = new Color(1f, 0.7f, 0.38f), LightEnergy = 1.3f, OmniRange = 3.2f, ShadowEnabled = true, LightVolumetricFogEnergy = 0.15f });
+					AddChild(new OmniLight3D { Position = new Vector3(p.At.X + p.Kind.W - 0.35f, 1.3f, p.At.Y + 0.3f), LightColor = new Color(1f, 0.7f, 0.38f), LightEnergy = 1.3f, OmniRange = 3.2f, LightVolumetricFogEnergy = 0.15f });
 					break;
 				case "desk":
 				case "reception_desk":
@@ -461,7 +463,7 @@ public partial class Stage : Node3D
 						AddChild(new OmniLight3D { Position = c + new Vector3(0, 0.15f, 0.8f), LightColor = new Color(0.3f, 0.9f, 1f), LightEnergy = 1.4f, OmniRange = 2.5f, LightVolumetricFogEnergy = 0.1f });
 					break;
 				case "vending_machine":
-					AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.2f, 0.9f), LightColor = new Color(0.6f, 0.85f, 1f), LightEnergy = 1.6f, OmniRange = 3f });
+					AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.2f, 0.9f), LightColor = new Color(0.6f, 0.85f, 1f), LightEnergy = 1.6f, OmniRange = 3f, LightVolumetricFogEnergy = 0f });
 					break;
 				case "neon_sign":
 					AddChild(new OmniLight3D { Position = new Vector3(p.At.X + 0.5f, 2.3f, p.At.Y + 1.6f), LightColor = new Color(1f, 0.25f, 0.75f), LightEnergy = 3.5f, OmniRange = 7f, LightVolumetricFogEnergy = 0.2f });
@@ -470,12 +472,12 @@ public partial class Stage : Node3D
 					AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.3f, 1.0f), LightColor = new Color(0.4f, 1f, 0.7f), LightEnergy = 2f, OmniRange = 4f, LightVolumetricFogEnergy = 0.15f });
 					break;
 				case "server_rack":
-					if ((p.At.X + p.At.Y) % 4 == 3) AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.2f, 0.9f), LightColor = new Color(0.25f, 0.6f, 1f), LightEnergy = 0.6f, OmniRange = 2.5f });
+					if ((p.At.X + p.At.Y) % 4 == 3) AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.2f, 0.9f), LightColor = new Color(0.25f, 0.6f, 1f), LightEnergy = 0.6f, OmniRange = 2.5f, LightVolumetricFogEnergy = 0f });
 					break;
 			}
 		}
 		foreach (var t in _def.Terminals)
-			AddChild(new OmniLight3D { Position = new Vector3(t.At.X + 0.5f, 1.2f, t.At.Y + 0.9f), LightColor = new Color(0.4f, 1f, 0.55f), LightEnergy = 0.9f, OmniRange = 2f });
+			AddChild(new OmniLight3D { Position = new Vector3(t.At.X + 0.5f, 1.2f, t.At.Y + 0.9f), LightColor = new Color(0.4f, 1f, 0.55f), LightEnergy = 0.9f, OmniRange = 2f, LightVolumetricFogEnergy = 0f });
 
 		// A ceiling that only casts shadows: the moon and the storm come in through the windows only.
 		var f = _def.Floor;
@@ -586,12 +588,15 @@ public partial class Stage : Node3D
 			m.SetShaderParameter("cut_radius", cutRadius);
 		}
 		if (n != null)
-			foreach (var (panel, led, door, horizontal, closed) in _doors)
+			for (var i = 0; i < _doors.Count; i++)
 			{
+				var (panel, led, door, horizontal, closed) = _doors[i];
 				var open = door >= 0 && n.DoorOpen[door] > 0;
 				var target = closed + (open ? (horizontal ? new Vector3(0.85f, 0, 0) : new Vector3(0, 0, 0.85f)) : Vector3.Zero);
 				panel.Position = panel.Position.Lerp(target, 1f - MathF.Exp(-(float)delta * 10f));
-				led.MaterialOverride = LedMat(open ? new Color(0.2f, 1f, 0.4f) : new Color(1f, 0.15f, 0.1f));
+				if (open == _ledOpen[i]) continue;
+				_ledOpen[i] = open;
+				led.MaterialOverride = LedMat(open);
 			}
 
 		// The storm: now and then the sky goes white and the moonlight floods in.
@@ -626,14 +631,14 @@ public partial class Stage : Node3D
 
 	static readonly Dictionary<bool, ShaderMaterial> Leds = [];
 
-	static ShaderMaterial LedMat(Color c)
+	/** The lock light: red, or green when open. */
+	static ShaderMaterial LedMat(bool open)
 	{
-		var green = c.G > c.R;
-		if (!Leds.TryGetValue(green, out var m))
+		if (!Leds.TryGetValue(open, out var m))
 		{
 			m = new ShaderMaterial { Shader = new Shader { Code = "shader_type spatial; render_mode specular_disabled, fog_disabled; uniform vec3 col : source_color; void fragment(){ ALBEDO = vec3(0.0); EMISSION = col * 4.0; }" } };
-			m.SetShaderParameter("col", c);
-			Leds[green] = m;
+			m.SetShaderParameter("col", open ? new Color(0.2f, 1f, 0.4f) : new Color(1f, 0.15f, 0.1f));
+			Leds[open] = m;
 		}
 		return m;
 	}

@@ -49,7 +49,8 @@ public partial class WorldView : Control
 	Label _fps = null!;
 	double _fpsAcc;
 	int _fpsFrames;
-	double _qualityClock;
+	bool _fpsClean = true;
+	ulong _lastTick, _born;
 	int _quality = 2;
 
 	public bool Replay { get; private set; }
@@ -65,7 +66,7 @@ public partial class WorldView : Control
 		_port = new SubViewport
 		{
 			OwnWorld3D = true, Msaa3D = Viewport.Msaa.Disabled, ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled,
-			RenderTargetUpdateMode = SubViewport.UpdateMode.Always, PositionalShadowAtlasSize = 4096,
+			RenderTargetUpdateMode = SubViewport.UpdateMode.Always, PositionalShadowAtlasSize = 2048,
 		};
 		AddChild(_port);
 		_display = new TextureRect { Texture = _port.GetTexture(), TextureFilter = TextureFilterEnum.Nearest, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
@@ -96,6 +97,7 @@ public partial class WorldView : Control
 		_fps = new Label { Visible = false, Position = new Vector2(8, 8), MouseFilter = MouseFilterEnum.Ignore };
 		_fps.AddThemeColorOverride("font_color", new Color(0.45f, 0.95f, 1f));
 		AddChild(_fps);
+		_born = _lastTick = Time.GetTicksUsec();
 	}
 
 	public override void _UnhandledInput(InputEvent e)
@@ -104,20 +106,30 @@ public partial class WorldView : Control
 	}
 
 	/**
-	 * Keep it smooth on whatever it runs on: measure the frame rate once things settle, and drop
-	 * the expensive effects (bounce light, reflections, then haze and AO) if it can't keep up.
+	 * Keep it smooth on whatever it runs on: measure the real frame rate once things settle (after
+	 * five seconds, never while time is slowed), and drop the expensive effects (bounce light,
+	 * reflections, then haze and AO) if it can't keep up. F3 shows the numbers.
 	 */
-	void Quality(double delta)
+	void Quality()
 	{
-		_fpsAcc += delta;
+		var now = Time.GetTicksUsec();
+		var real = (now - _lastTick) / 1e6;
+		_lastTick = now;
+		if (Engine.TimeScale < 1) _fpsClean = false;
+		_fpsAcc += real;
 		_fpsFrames++;
 		if (_fpsAcc < 1.0) return;
 		var fps = _fpsFrames / _fpsAcc;
-		_fps.Text = $"{fps:0} fps  {_port.Size.X}x{_port.Size.Y} x{_scale}  quality {_quality}";
+		var clean = _fpsClean && now - _born > 5_000_000;
 		_fpsAcc = 0;
 		_fpsFrames = 0;
-		_qualityClock += 1;
-		if (_qualityClock < 3 || Main.Args.ContainsKey("shot") || Main.Args.ContainsKey("tour")) return;
+		_fpsClean = true;
+		var rid = _port.GetViewportRid();
+		long Draws(RenderingServer.ViewportRenderInfoType t) => RenderingServer.ViewportGetRenderInfo(rid, t, RenderingServer.ViewportRenderInfo.DrawCallsInFrame);
+		var (seen, shadow) = (Draws(RenderingServer.ViewportRenderInfoType.Visible), Draws(RenderingServer.ViewportRenderInfoType.Shadow));
+		_fps.Text = $"{fps:0} fps  {_port.Size.X}x{_port.Size.Y} x{_scale}  quality {_quality}\n{seen + shadow} draws ({seen} seen, {shadow} shadow)";
+		if (Main.Args.ContainsKey("stats")) GD.Print($"[stats] {_fps.Text.Replace('\n', ' ')}");
+		if (!clean || Main.Args.ContainsKey("shot") || Main.Args.ContainsKey("tour")) return;
 		if (fps < 40 && _quality == 2)
 		{
 			_quality = 1;
@@ -210,8 +222,8 @@ public partial class WorldView : Control
 	{
 		var dt = (float)delta;
 		_zoom = Mathf.Lerp(_zoom, _zoomGoal, 1f - MathF.Exp(-dt * 3f));
+		Quality();
 		Layout();
-		Quality(delta);
 		if (_night is not { } n) return;
 		if (!Replay)
 			for (var i = 0; i < n.Agents.Count; i++)
