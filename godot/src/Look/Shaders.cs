@@ -55,47 +55,55 @@ public static class Shaders
 		""";
 
 	/**
-	 * Walls: panelled, with a walnut wainscot, and the cutaway: where a wall stands between the
-	 * camera and the person you're in, it dithers away so you can always see them.
+	 * Walls: panelled, with a walnut wainscot. The walls in front of a room are built low (Stage),
+	 * so you look over them into it like a cut-away model; every cap gets a lip one pixel wide where
+	 * it drops to something lower, read from `cells` (per map cell: 0 open, 0.5 low wall, 1 full).
 	 */
 	static readonly string WallCode = $$"""
 		shader_type spatial;
 		{{Common}}
-		uniform vec2 focus_screen = vec2(-1000.0);
-		uniform float cut_radius = 46.0;
-		uniform vec3 focus_world = vec3(0.0);
-		uniform vec3 cam_ground_fwd = vec3(0.0, 0.0, -1.0);
 		uniform vec3 panel : source_color = vec3(0.5, 0.53, 0.58);
-		uniform vec3 wood : source_color = vec3(0.2, 0.11, 0.07);
-		uniform vec3 cap : source_color = vec3(0.2, 0.21, 0.25);
+		uniform vec3 wood : source_color = vec3(0.3, 0.17, 0.1);
+		uniform vec3 cap : source_color = vec3(0.2, 0.21, 0.26);
+		uniform vec3 lip : source_color = vec3(0.62, 0.67, 0.76);
+		uniform sampler2D cells : filter_nearest;
 		varying vec3 wpos;
 		varying vec3 wnrm;
 		void vertex() {
 			wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 			wnrm = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 		}
+		float tall(vec2 c) {
+			vec2 s = vec2(textureSize(cells, 0));
+			if (c.x < 0.0 || c.y < 0.0 || c.x >= s.x || c.y >= s.y) return 0.0;
+			return texelFetch(cells, ivec2(c), 0).r;
+		}
 		void fragment() {
-			vec3 d = wpos - focus_world;
-			float before = -dot(d, cam_ground_fwd);
-			float r = distance(FRAGCOORD.xy, focus_screen) / cut_radius;
-			if (before > 0.35 && wpos.y > 0.45 && r < 1.0 && bayer4(FRAGCOORD.xy) > r * r * 0.9) discard;
 			vec3 c;
 			float rough = 0.7;
 			if (wnrm.y > 0.5) {
-				c = cap;                                  // the cut top of the wall, with a bright lip
-				vec2 e = fract(wpos.xz);
-				float lip = max(max(step(e.x, 0.06), step(0.94, e.x)), max(step(e.y, 0.06), step(0.94, e.y)));
-				c = mix(c, vec3(0.42, 0.45, 0.52), lip * 0.0);
+				vec2 cell = floor(wpos.xz);
+				vec2 e = wpos.xz - cell;
+				vec2 w = fwidth(wpos.xz);
+				float me = tall(cell) - 0.1;
+				float drop = max(
+					max(step(e.x, w.x) * step(tall(cell - vec2(1.0, 0.0)), me), step(1.0 - w.x, e.x) * step(tall(cell + vec2(1.0, 0.0)), me)),
+					max(step(e.y, w.y) * step(tall(cell - vec2(0.0, 1.0)), me), step(1.0 - w.y, e.y) * step(tall(cell + vec2(0.0, 1.0)), me)));
+				c = mix(cap, lip, drop);
+				EMISSION = lip * drop * 0.1;
 			} else {
 				float along = abs(wnrm.x) > 0.5 ? wpos.z : wpos.x;
-				float seam = step(0.97, fract(along / 1.2));
-				if (wpos.y < 0.12) { c = vec3(0.05, 0.05, 0.06); }
-				else if (wpos.y < 0.95) {                 // walnut wainscot with slats
-					c = wood * (0.85 + 0.3 * step(0.5, fract(along * 6.0)));
-					c *= 1.0 - step(0.9, wpos.y) * 0.4;
+				float q = along / 1.2;
+				float seam = step(1.0 - fwidth(q), fract(q));
+				float slat = mod(floor(floor(along * 32.0) / 3.0), 2.0);
+				if (wpos.y < 0.1) { c = vec3(0.05, 0.05, 0.06); }
+				else if (wpos.y < 0.88) {                 // walnut wainscot, slats three texels wide
+					c = wood * (0.85 + 0.25 * slat);
 					rough = 0.35;
+				} else if (wpos.y < 0.95) {               // the rail
+					c = wood * 0.55;
 				} else {
-					c = panel * (1.0 - seam * 0.35) * (0.95 + 0.05 * vnoise(vec2(along, wpos.y) * 3.0));
+					c = panel * (1.0 - seam * 0.4);
 				}
 			}
 			ALBEDO = c * COLOR.rgb;
@@ -448,7 +456,13 @@ public static class Shaders
 		return m;
 	}
 
-	public static ShaderMaterial Wall() => new() { Shader = Get("wall", WallCode) };
+	/** Walls; `cells` holds each map cell's wall height (0 open, 0.5 low, 1 full) for the lips. */
+	public static ShaderMaterial Wall(Texture2D cells)
+	{
+		var m = new ShaderMaterial { Shader = Get("wall", WallCode) };
+		m.SetShaderParameter("cells", cells);
+		return m;
+	}
 
 	public static ShaderMaterial Floor(int kind, Color @base, Color accent)
 	{

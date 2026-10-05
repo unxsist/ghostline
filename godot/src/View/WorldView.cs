@@ -264,9 +264,7 @@ public partial class WorldView : Control
 		_post.SetShaderParameter("mesh_mode", _meshMode);
 		_post.SetShaderParameter("glitch", _glitch);
 		_post.SetShaderParameter("hurt", _hurt);
-		var focusScreen = _cam.UnprojectPosition(_focus + new Vector3(0, 0.9f, 0));
-		var fwd = -_cam.GlobalBasis.Z;
-		_stage.Sync(n, delta, focusScreen, _focus, new Vector3(fwd.X, 0, fwd.Z).Normalized(), 3.4f * PxPerMetre);
+		_stage.Sync(n, delta);
 		Overlay.Aiming = aiming;
 		Overlay.Draw(delta);
 	}

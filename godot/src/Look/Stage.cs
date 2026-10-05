@@ -7,19 +7,22 @@ using Godot;
 namespace Ghostline.Look;
 
 /**
- * Floor 99 in 3D, built from the same map the sim walks on: a cell is a metre. Floors, walls with
- * the cutaway, glass, doors, the elevator and stairs, props, hanging lights, the rain-streaked
- * windows onto Port Ossian, and the atrium: twenty floors falling away to the Warrens' glow.
+ * Floor 99 in 3D, built from the same map the sim walks on: a cell is a metre. Floors, walls built
+ * like a cut-away model (low wherever they stand in front of a room), glass, doors, the elevator
+ * and stairs, props, hanging lights, the rain-streaked windows onto Port Ossian, and the atrium:
+ * twenty floors falling away to the Warrens' glow.
  */
 public partial class Stage : Node3D
 {
 	public const float WallH = 2.4f;
+	/** Walls in front of a room stop here: you look over them into it, and a 1.75 m person always reads. */
+	public const float LowH = 1.0f;
 	public const float FloorDrop = 4.2f;
 	/** The render layer for everything below our floor (the moon doesn't light it). */
 	const uint Below = 2;
 
 	WorldDef _def = null!;
-	readonly List<ShaderMaterial> _cutaway = [];
+	ShaderMaterial _wall = null!;
 	readonly List<(Node3D Panel, MeshInstance3D Led, int Door, bool Horizontal, Vector3 Closed)> _doors = [];
 	bool[] _ledOpen = [];
 	DirectionalLight3D _moon = null!;
@@ -36,6 +39,7 @@ public partial class Stage : Node3D
 	{
 		_def = def;
 		var f = def.Floor;
+		_wall = Shaders.Wall(HeightMap(f));
 		BuildFloors(f);
 		BuildWalls(f);
 		BuildAtrium(f);
@@ -52,16 +56,9 @@ public partial class Stage : Node3D
 		"emit" => Shaders.Emit(3.2f),
 		"blink" => Shaders.Emit(3.5f, 0.4f + GD.Randf(), GD.Randf()),
 		"glass" => Shaders.Glass(new Color(0.55f, 0.8f, 0.95f)),
-		"cut" => CutMat(),
+		"cut" => _wall,
 		_ => Shaders.Solid(0.75f, 0.45f),
 	};
-
-	ShaderMaterial CutMat()
-	{
-		var m = Shaders.Wall();
-		_cutaway.Add(m);
-		return m;
-	}
 
 	MeshInstance3D Add(MeshBuilder b, Func<string, Material>? mat = null, GeometryInstance3D.ShadowCastingSetting shadows = GeometryInstance3D.ShadowCastingSetting.On, uint layers = 1)
 	{
@@ -118,6 +115,30 @@ public partial class Stage : Node3D
 
 	static bool WallLike(Tile t) => t is Tile.Wall or Tile.Window or Tile.Elevator;
 
+	/** Ground you look across: a wall standing just south of it would hide it, so that wall is built low. */
+	static bool Open(Tile t) => t is Tile.Floor or Tile.Threshold or Tile.Glass or Tile.Void or Tile.Bridge or Tile.Stairs;
+
+	/**
+	 * How tall a wall, door or glass pane stands. The camera looks north, so a wall with open floor
+	 * just north of it stands between you and a room: it's built low. Back walls (floor only to the
+	 * south) and the walls running north-south (they hide only themselves) stay full height.
+	 */
+	float Height(Cell c) => Open(_def.Floor[new Cell(c.X, c.Y - 1)]) ? LowH : WallH;
+
+	/** Each cell's wall height for the wall shader's lips: 0 open, 0.5 low, 1 full. */
+	ImageTexture HeightMap(Ghostline.Sim.Floor f)
+	{
+		var img = Image.CreateEmpty(f.W, f.H, false, Image.Format.R8);
+		for (var y = 0; y < f.H; y++)
+			for (var x = 0; x < f.W; x++)
+			{
+				var c = new Cell(x, y);
+				var v = WallLike(f[c]) ? (Height(c) < WallH ? 0.5f : 1f) : 0f;
+				img.SetPixel(x, y, new Color(v, 0, 0));
+			}
+		return ImageTexture.CreateFromImage(img);
+	}
+
 	void BuildWalls(Ghostline.Sim.Floor f)
 	{
 		var walls = new MeshBuilder();
@@ -125,16 +146,20 @@ public partial class Stage : Node3D
 		var frames = new MeshBuilder();
 		var stairs = new MeshBuilder();
 		var windows = new MeshBuilder();
+		var lights = new MeshBuilder();
 		for (var y = 0; y < f.H; y++)
 			for (var x = 0; x < f.W; x++)
 			{
 				var c = new Cell(x, y);
 				var t = f[c];
 				var horizontal = WallLike(f[new Cell(x - 1, y)]) || WallLike(f[new Cell(x + 1, y)]);
+				var top = Height(c);
 				switch (t)
 				{
 					case Tile.Wall:
-						walls.Box("cut", new(x, 0, y), new(x + 1, WallH, y + 1), Colors.White, top: Colors.White);
+					case Tile.Window when top < WallH:
+						// A window in front of a room is just a low sill: the rain and the city beyond it.
+						walls.Box("cut", new(x, 0, y), new(x + 1, top, y + 1), Colors.White, top: Colors.White);
 						break;
 					case Tile.Window:
 						walls.Box("cut", new(x, 0, y), new(x + 1, 0.7f, y + 1), Colors.White, top: new Color(0.6f, 0.6f, 0.6f));
@@ -144,16 +169,18 @@ public partial class Stage : Node3D
 						windows.Box("window", new(x + 0.08f, 0.7f, y + 0.47f), new(x + 0.92f, 2.2f, y + 0.53f), Colors.White);
 						break;
 					case Tile.Elevator:
-						walls.Box("cut", new(x, 0, y), new(x + 1, WallH, y + 1), new Color(0.55f, 0.55f, 0.6f), top: Colors.White);
+						walls.Box("cut", new(x, 0, y), new(x + 1, top, y + 1), new Color(0.55f, 0.55f, 0.6f), top: Colors.White);
 						if (f[new Cell(x + 1, y)] != Tile.Elevator)
 						{
-							frames.Box("metal", new(x + 1, 0, y + 0.05f), new(x + 1.04f, 2.2f, y + 0.95f), new Color(0.55f, 0.58f, 0.62f));
-							if (y % 2 == 0) frames.Box("emit", new(x + 1.02f, 2.28f, y + 0.85f), new(x + 1.06f, 2.36f, y + 1.15f), new Color(1f, 0.55f, 0.2f));
+							// The doors face east, edge-on to the camera: a steel sill and a lit call strip on the floor say where.
+							frames.Box("metal", new(x + 1, 0, y + 0.05f), new(x + 1.04f, top - 0.2f, y + 0.95f), new Color(0.55f, 0.58f, 0.62f));
+							frames.Box("metal", new(x + 1, 0, y + 0.1f), new(x + 1.3f, 0.02f, y + 0.9f), Props3D.Steel);
+							if (y % 2 == 0) lights.Box("emit", new(x + 1.02f, 0.02f, y + 0.85f), new(x + 1.12f, 0.04f, y + 1.15f), new Color(1f, 0.55f, 0.2f));
 						}
 						break;
 					case Tile.Glass:
 						var railing = Near(f, c, Tile.Void);
-						var h = railing ? 1.1f : WallH;
+						var h = railing ? 1.1f : top;
 						static bool Joins(Tile n) => n is Tile.Glass or Tile.Wall or Tile.Window or Tile.Door or Tile.LockedDoor;
 						var along = Joins(f[new Cell(x - 1, y)]) || Joins(f[new Cell(x + 1, y)]);
 						var (g0, g1) = along
@@ -164,15 +191,15 @@ public partial class Stage : Node3D
 						frames.Box("metal", new(g0.X, 0, g0.Z), new(g1.X, 0.08f, g1.Z), Props3D.DarkSteel);
 						break;
 					case Tile.Door or Tile.LockedDoor:
-						Frame(frames, x, y, horizontal);
-						if (t == Tile.LockedDoor) LockedDoor(f, x, y, horizontal);
+						Frame(frames, x, y, horizontal, top);
+						if (t == Tile.LockedDoor) LockedDoor(f, x, y, horizontal, top);
 						break;
 					case Tile.Stairs:
 						// Up to the Crown Room: steps climbing west.
 						var step = 6 - x;
-						var top = 0.2f + step * 0.22f;
-						stairs.Box("solid", new(x, 0, y), new(x + 1, top, y + 1), new Color(0.32f, 0.33f, 0.35f), top: new Color(0.4f, 0.41f, 0.43f));
-						if (y == 25) stairs.Box("metal", new(x, top + 0.9f, y), new(x + 1, top + 0.95f, y + 0.08f), Props3D.Steel);
+						var rise = 0.2f + step * 0.22f;
+						stairs.Box("solid", new(x, 0, y), new(x + 1, rise, y + 1), new Color(0.32f, 0.33f, 0.35f), top: new Color(0.4f, 0.41f, 0.43f));
+						if (y == 25) stairs.Box("metal", new(x, rise + 0.9f, y), new(x + 1, rise + 0.95f, y + 0.08f), Props3D.Steel);
 						break;
 					case Tile.Bridge:
 						glass.Box("glass", new(x, -0.1f, y), new(x + 1, 0f, y + 1), Colors.White);
@@ -188,7 +215,7 @@ public partial class Stage : Node3D
 							frames.Box("metal", new(x, 1.0f, y + 0.94f), new(x + 1, 1.05f, y + 1), Props3D.Steel);
 							if (x % 2 == 0) frames.Box("metal", new(x, 0f, y + 0.95f), new(x + 0.05f, 1.0f, y + 1), Props3D.Steel);
 						}
-						if (x % 3 == 0) frames.Box("emit", new(x + 0.4f, 0.01f, y + 0.1f), new(x + 0.6f, 0.03f, y + 0.9f), new Color(0.3f, 0.85f, 1f));
+						if (x % 3 == 0) lights.Box("emit", new(x + 0.4f, 0.01f, y + 0.1f), new(x + 0.6f, 0.03f, y + 0.9f), new Color(0.3f, 0.85f, 1f));
 						break;
 				}
 			}
@@ -208,6 +235,7 @@ public partial class Stage : Node3D
 				if (WallLike(f[new Cell(x + 1, y)])) strips.Box("emit", new(x + 0.96f, 0.03f, y), new(x + 1, 0.07f, y + 1), col);
 			}
 		Add(strips, _ => Shaders.Emit(1.6f), GeometryInstance3D.ShadowCastingSetting.Off);
+		Add(lights, _ => Shaders.Emit(2.2f), GeometryInstance3D.ShadowCastingSetting.Off);
 		Add(walls);
 		Add(frames);
 		Add(stairs);
@@ -223,30 +251,32 @@ public partial class Stage : Node3D
 		return false;
 	}
 
-	void Frame(MeshBuilder b, int x, int y, bool horizontal)
+	/** A door frame `h` tall. Only a full-height door gets a lintel: from above, a doorway in a side wall is a gap in its top. */
+	void Frame(MeshBuilder b, int x, int y, bool horizontal, float h)
 	{
 		var post = Props3D.DarkSteel;
 		if (horizontal)
 		{
-			b.Box("solid", new(x, 0, y + 0.3f), new(x + 0.1f, WallH, y + 0.7f), post);
-			b.Box("solid", new(x + 0.9f, 0, y + 0.3f), new(x + 1, WallH, y + 0.7f), post);
-			b.Box("cut", new(x, 2.1f, y), new(x + 1, WallH, y + 1), Colors.White, top: Colors.White);
+			b.Box("solid", new(x, 0, y + 0.3f), new(x + 0.1f, h, y + 0.7f), post);
+			b.Box("solid", new(x + 0.9f, 0, y + 0.3f), new(x + 1, h, y + 0.7f), post);
+			if (h >= WallH) b.Box("cut", new(x, 2.1f, y), new(x + 1, WallH, y + 1), Colors.White, top: Colors.White);
 		}
 		else
 		{
-			b.Box("solid", new(x + 0.3f, 0, y), new(x + 0.7f, WallH, y + 0.1f), post);
-			b.Box("solid", new(x + 0.3f, 0, y + 0.9f), new(x + 0.7f, WallH, y + 1), post);
-			b.Box("cut", new(x, 2.1f, y), new(x + 1, WallH, y + 1), Colors.White, top: Colors.White);
+			b.Box("solid", new(x + 0.3f, 0, y), new(x + 0.7f, h, y + 0.1f), post);
+			b.Box("solid", new(x + 0.3f, 0, y + 0.9f), new(x + 0.7f, h, y + 1), post);
 		}
 	}
 
-	void LockedDoor(Ghostline.Sim.Floor f, int x, int y, bool horizontal)
+	/** A sliding steel slab as tall as its frame, its lock light on top of the frame where the camera sees it. */
+	void LockedDoor(Ghostline.Sim.Floor f, int x, int y, bool horizontal, float h)
 	{
 		var b = new MeshBuilder();
 		var steel = new Color(0.42f, 0.45f, 0.5f);
-		var size = horizontal ? new Vector3(0.82f, 2.18f, 0.12f) : new Vector3(0.12f, 2.18f, 0.82f);
-		b.BoxC("metal", Vector3.Zero + new Vector3(0, size.Y / 2, 0), size, steel);
-		b.BoxC("solid", new Vector3(0, 1.2f, 0), horizontal ? new Vector3(0.6f, 0.05f, 0.14f) : new Vector3(0.14f, 0.05f, 0.6f), Props3D.DarkSteel);
+		var tall = h >= WallH ? 2.18f : h - 0.04f;
+		var size = horizontal ? new Vector3(0.82f, tall, 0.12f) : new Vector3(0.12f, tall, 0.82f);
+		b.BoxC("metal", new Vector3(0, tall / 2, 0), size, steel);
+		b.BoxC("solid", new Vector3(0, tall * 0.55f, 0), horizontal ? new Vector3(0.6f, 0.05f, 0.14f) : new Vector3(0.14f, 0.05f, 0.6f), Props3D.DarkSteel);
 		var panel = new Node3D();
 		panel.AddChild(new MeshInstance3D { Mesh = b.Commit(k => Mat(k)) });
 		var closed = new Vector3(x + 0.5f, 0, y + 0.5f);
@@ -254,9 +284,10 @@ public partial class Stage : Node3D
 		AddChild(panel);
 		var led = new MeshInstance3D
 		{
-			Mesh = new BoxMesh { Size = new Vector3(0.1f, 0.1f, 0.1f) },
+			Mesh = new BoxMesh { Size = new Vector3(0.1f, 0.06f, 0.1f) },
 			MaterialOverride = LedMat(false),
-			Position = closed + new Vector3(horizontal ? 0.55f : 0, 1.5f, horizontal ? 0 : 0.55f) + (horizontal ? new Vector3(0, 0, 0.12f) : new Vector3(0.12f, 0, 0)),
+			Position = horizontal ? new Vector3(x + 0.95f, h + 0.03f, y + 0.5f) : new Vector3(x + 0.5f, h + 0.03f, y + 0.95f),
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 		};
 		AddChild(led);
 		_doors.Add((panel, led, f.DoorAt(new Cell(x, y)), horizontal, closed));
@@ -382,7 +413,10 @@ public partial class Stage : Node3D
 		{
 			if (p.Kind.Wall)
 			{
-				b.Xf = new Transform3D(Basis.Identity, new Vector3(p.At.X, 0, p.At.Y));
+				// On a low wall a sign stands on its top instead; a poster has nowhere to hang.
+				var low = Height(p.At) < WallH;
+				if (low && p.Kind.Id != "neon_sign") continue;
+				b.Xf = new Transform3D(Basis.Identity, new Vector3(p.At.X, low ? LowH + 0.04f - 2.0f : 0, p.At.Y - (low ? 0.55f : 0)));
 				Props3D.BuildWall(b, p.Kind.Id, seed++);
 				continue;
 			}
@@ -396,12 +430,12 @@ public partial class Stage : Node3D
 		}
 		foreach (var c in _def.Cameras)
 		{
-			// A wall camera: a little housing on a bracket, its red light blinking.
+			// A ceiling camera: a little housing on a stem, its red light blinking.
 			var at = new Vector3(c.At.X + 0.5f, 2.35f, c.At.Y + 0.5f);
 			var step = c.Facing.Step();
-			var back = at - new Vector3(step.X, 0, step.Y) * 0.35f;
+			var back = at - new Vector3(step.X, 0, step.Y) * 0.15f;
 			b.Xf = Transform3D.Identity;
-			b.BoxC("solid", back, new Vector3(0.12f, 0.12f, 0.12f), Props3D.DarkSteel);
+			b.Box("solid", back + new Vector3(-0.025f, 0, -0.025f), back + new Vector3(0.025f, 0.95f, 0.025f), Props3D.DarkSteel);
 			b.BoxC("solid", at, new Vector3(0.26f, 0.2f, 0.26f), new Color(0.75f, 0.77f, 0.8f));
 			b.BoxC("blink", at + new Vector3(step.X, 0, step.Y) * 0.14f + new Vector3(0, 0.05f, 0), new Vector3(0.06f, 0.06f, 0.06f), new Color(1f, 0.15f, 0.1f));
 		}
@@ -468,7 +502,7 @@ public partial class Stage : Node3D
 					AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.2f, 0.9f), LightColor = new Color(0.6f, 0.85f, 1f), LightEnergy = 1.6f, OmniRange = 3f, LightVolumetricFogEnergy = 0f });
 					break;
 				case "neon_sign":
-					AddChild(new OmniLight3D { Position = new Vector3(p.At.X + 0.5f, 2.3f, p.At.Y + 1.6f), LightColor = new Color(1f, 0.25f, 0.75f), LightEnergy = 3.5f, OmniRange = 7f, LightVolumetricFogEnergy = 0.2f });
+					AddChild(new OmniLight3D { Position = new Vector3(p.At.X + 0.5f, Height(p.At) < WallH ? 1.5f : 2.3f, p.At.Y + 1.6f), LightColor = new Color(1f, 0.25f, 0.75f), LightEnergy = 3.5f, OmniRange = 7f, LightVolumetricFogEnergy = 0.2f });
 					break;
 				case "cctv_wall":
 					AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.3f, 1.0f), LightColor = new Color(0.4f, 1f, 0.7f), LightEnergy = 2f, OmniRange = 4f, LightVolumetricFogEnergy = 0.15f });
@@ -581,16 +615,9 @@ public partial class Stage : Node3D
 
 	// ------------------------------------------------------------------ per frame
 
-	/** Doors slide, LEDs change, lightning comes and goes, the cutaway follows you. */
-	public void Sync(Night? n, double delta, Vector2 focusScreen, Vector3 focusWorld, Vector3 camGroundFwd, float cutRadius)
+	/** Doors slide, LEDs change, lightning comes and goes. */
+	public void Sync(Night? n, double delta)
 	{
-		foreach (var m in _cutaway)
-		{
-			m.SetShaderParameter("focus_screen", focusScreen);
-			m.SetShaderParameter("focus_world", focusWorld);
-			m.SetShaderParameter("cam_ground_fwd", camGroundFwd);
-			m.SetShaderParameter("cut_radius", cutRadius);
-		}
 		if (n != null)
 			for (var i = 0; i < _doors.Count; i++)
 			{
