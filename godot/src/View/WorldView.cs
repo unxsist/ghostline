@@ -273,10 +273,12 @@ public partial class WorldView : Control
 		_shake = Mathf.MoveToward(_shake, 0f, dt * 2f);
 		if (_attract)
 		{
-			// The title: a slow pan back and forth across the atrium and the floor around it.
+			// The title: a slow drift over the floor, lobby to the ring to the office and back.
 			_attractT += dt;
-			var c = AtriumCentre();
-			_focus = c + new Vector3(MathF.Sin(_attractT * 0.045f) * 12f, 0, MathF.Sin(_attractT * 0.031f) * 4f - 1f);
+			var k = 0.5f - 0.5f * MathF.Cos(_attractT * 0.05f);
+			var from = new Vector3(9f, 0, 17f);
+			var to = new Vector3(28f, 0, 30f);
+			_focus = from.Lerp(to, k) + new Vector3(0, 0, MathF.Sin(_attractT * 0.09f) * 2.5f);
 			PlaceCamera(_focus);
 		}
 		else if (!Replay) Follow(FocusOverride ?? eyes, delta);

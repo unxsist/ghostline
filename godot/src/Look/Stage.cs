@@ -299,11 +299,20 @@ public partial class Stage : Node3D
 			var wallCol = new Color(0.55f, 0.58f, 0.66f);
 			slabs.Box("solid", new(x0 - R, top, z0 - R - 0.2f), new(x1 + R, top + FloorDrop - 0.4f, z0 - R), wallCol);
 			slabs.Box("solid", new(x0 - R - 0.2f, top, z0 - R), new(x0 - R, top + FloorDrop - 0.4f, z1 + R), wallCol);
-			for (var wx = x0 - R + 0.4f; wx < x1 + R - 1.2f; wx += 1.5f)
+			// Each floor below: its slab edge in a pale band, and a row of office windows, some lit.
+			slabs.Box("solid", new(x0 - R, top + FloorDrop - 0.7f, z0 - R - 0.01f), new(x1 + R, top + FloorDrop - 0.4f, z0 - R + 0.02f), new Color(0.82f, 0.84f, 0.88f));
+			slabs.Box("solid", new(x0 - R - 0.01f, top + FloorDrop - 0.7f, z0 - R), new(x0 - R + 0.02f, top + FloorDrop - 0.4f, z1 + R), new Color(0.82f, 0.84f, 0.88f));
+			for (var wx = x0 - R + 0.3f; wx < x1 + R - 0.6f; wx += 0.8f)
 			{
-				if (rnd.NextSingle() > 0.4f) continue;
-				var col = rnd.Next(5) == 0 ? new Color(0.45f, 0.9f, 1f) : rnd.Next(8) == 0 ? new Color(1f, 0.4f, 0.75f) : new Color(1f, 0.78f, 0.45f);
-				glow.Box("emit", new(wx, top + 1.0f, z0 - R), new(wx + 1f, top + 2.2f, z0 - R + 0.03f), col);
+				var lit = rnd.NextSingle() < 0.45f;
+				var col = !lit ? new Color(0.2f, 0.24f, 0.34f) : rnd.Next(5) == 0 ? new Color(0.5f, 0.92f, 1f) : rnd.Next(9) == 0 ? new Color(1f, 0.45f, 0.78f) : new Color(1f, 0.82f, 0.5f);
+				(lit ? glow : slabs).Box(lit ? "emit" : "solid", new(wx, top + 1.1f, z0 - R), new(wx + 0.5f, top + 2.1f, z0 - R + 0.03f), col);
+			}
+			for (var wz = z0 - R + 0.3f; wz < z1 + R - 0.6f; wz += 0.8f)
+			{
+				var lit = rnd.NextSingle() < 0.45f;
+				var col = !lit ? new Color(0.2f, 0.24f, 0.34f) : rnd.Next(5) == 0 ? new Color(0.5f, 0.92f, 1f) : new Color(1f, 0.82f, 0.5f);
+				(lit ? glow : slabs).Box(lit ? "emit" : "solid", new(x0 - R, top + 1.1f, wz), new(x0 - R + 0.03f, top + 2.1f, wz + 0.5f), col);
 			}
 			// Railings with a lit edge.
 			var edge = rnd.Next(4) == 0 ? new Color(1f, 0.4f, 0.75f) : new Color(0.4f, 0.85f, 1f);
