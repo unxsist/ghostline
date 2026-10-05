@@ -103,7 +103,9 @@ public partial class MarkerLayer : Painted
 		if (text == "") return;
 		var tw = Skin.Width(PixelFont.Micro, text);
 		var tp = at - dir * 14;
-		Skin.Text(ci, PixelFont.Micro, new Vector2(MathF.Round(Math.Clamp(tp.X - tw / 2, 4, size.X - tw - 4)), MathF.Round(Math.Clamp(tp.Y - 3, 4, size.Y - 30))), text, m.Col, 1, Skin.Shadow);
+		var tx = Math.Clamp(tp.X - tw / 2, 4, Math.Max(4, size.X - tw - 4));
+		var ty = Math.Clamp(tp.Y - 3, 4, Math.Max(4, size.Y - 30));
+		Skin.Text(ci, PixelFont.Micro, new Vector2(MathF.Round(tx), MathF.Round(ty)), text, m.Col, 1, Skin.Shadow);
 	}
 
 	static void Diamond(Rid ci, Vector2 c, int r, Color col)

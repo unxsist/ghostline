@@ -887,7 +887,7 @@ public partial class FootageOverlay : Painted
 			var blink = 0.65f + 0.35f * MathF.Sin(Now * 8f);
 			Skin.Brackets(ci, box, Skin.A(Skin.Amber, blink), 5, 2);
 			var lw = Skin.Width(PixelFont.Regular, TagText) + 10;
-			var lx = MathF.Round(Math.Clamp(p.X - lw / 2, 4, w - lw - 4));
+			var lx = MathF.Round(Math.Clamp(p.X - lw / 2, 4, Math.Max(4, w - lw - 4)));
 			var ly = MathF.Round(p.Y + 8);
 			Skin.Rect(ci, MathF.Round(p.X), p.Y + 3, 1, 5, Skin.Amber);
 			Skin.Rect(ci, lx, ly, lw, 14, new Color(0.08f, 0.05f, 0.0f, 0.92f));

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Ghostline.Core;
 using Ghostline.Sim;
 using Ghostline.Ui;
 using Ghostline.View;
@@ -11,11 +12,15 @@ namespace Ghostline.Game;
 /**
  * The game: owns the loop (Meta, which survives) and the current Night (which doesn't), steps the
  * sim at a fixed 30 Hz, turns input into commands, and turns the sim's events into what you see:
- * bubbles, the AI's voice, toasts, cards, the CCTV footage.
+ * shots and falls, bubbles, the AI's voice, toasts, cards, the CCTV footage.
+ *
+ * Time: the sim always ticks at 30 Hz of *game* time; Engine.TimeScale bends game time against the
+ * wall clock. It is decided fresh every frame (never left set): a crawl while you aim a hop, slow
+ * motion while your host goes down and at 22:03, a blink of hit-stop on a kill.
  */
 public partial class Session : Node
 {
-	enum State { Title, Play, Aim, Skip, Footage, Paused }
+	enum State { Title, Play, Aim, Skip, Footage }
 
 	WorldDef _def = null!;
 	Meta _meta = new();
@@ -29,15 +34,24 @@ public partial class Session : Node
 	readonly List<Command> _queue = [];
 	List<HopTarget> _targets = [];
 	int _selected = -1;
+	double _aimOpened;
 	int _skipUntil;
 	double _commsAt;
 	int _commsLine;
-	int _footFrame;
-	int _footHold;
+	double _footT;
 	bool _shotSeen;
 	Vector3 _eyes3;
 	readonly HashSet<string> _tips = [];
 	string _objective = "";
+	double _slowUntil, _hitStopUntil;
+	bool _padAim;
+	Vector2 _padDir = Vector2.Right;
+	int _stepQ8, _lastX, _lastY;
+	AutoPilot? _auto;
+
+	const int Briefed = 3;
+
+	static double Now => Time.GetTicksMsec() / 1000.0;
 
 	public override void _Ready()
 	{
@@ -63,6 +77,7 @@ public partial class Session : Node
 		if (Main.Args.TryGetValue("opening", out var op)) _def.Night = _def.Night with { OpeningRealSeconds = int.Parse(op) };
 		if (Main.Args.TryGetValue("night", out var nt)) _def.Night = _def.Night with { NightRealSeconds = int.Parse(nt) };
 		if (Main.Args.TryGetValue("know", out var know)) foreach (var f in know.Split(',')) _meta.Learn(f);
+		if (Main.Args.TryGetValue("autoplay", out var plan)) _auto = new AutoPilot(this, plan);
 		StartLoop();
 		// Testing and captures: fast-forward to a time, then step into someone.
 		if (Main.Args.TryGetValue("at", out var at) && _meta.Loop > 1)
@@ -73,12 +88,12 @@ public partial class Session : Node
 		if (Main.Args.TryGetValue("host", out var host))
 			_night.DebugTakeHost(Array.FindIndex(_def.Residents, r => r.Id == host));
 		if (Main.Args.TryGetValue("place", out var place) && place.Split(',') is [var px, var py])
-			_night.DebugPlaceHost(new Ghostline.Core.Cell(int.Parse(px), int.Parse(py)));
-		if (Main.Args.ContainsKey("skip-title")) _state = State.Play;
+			_night.DebugPlaceHost(new Cell(int.Parse(px), int.Parse(py)));
+		if (Main.Args.ContainsKey("skip-title")) BeginNight();
 		else ShowTitle();
 	}
 
-	/** The title, over the tower turning slowly in the rain. */
+	/** The title, over the floor drifting by in the rain. */
 	void ShowTitle()
 	{
 		_state = State.Title;
@@ -89,15 +104,16 @@ public partial class Session : Node
 
 	void BeginNight()
 	{
+		_hud.Title.Close();
 		_view.Attract(false);
 		_hud.SetWorldUiVisible(true);
 		_state = State.Play;
-		_commsAt = 0.5;
+		_commsAt = 0.4;
 		_sfx.Play("card", -6);
 	}
 
 	/** Captures: put you in a resident at a cell, right now (no rules). */
-	public void DebugFocus(string resident, Ghostline.Core.Cell at)
+	public void DebugFocus(string resident, Cell at)
 	{
 		_night.DebugTakeHost(Array.FindIndex(_def.Residents, r => r.Id == resident));
 		_night.DebugPlaceHost(at);
@@ -110,13 +126,28 @@ public partial class Session : Node
 		_hud.ClearTransient();
 		_acc = 0;
 		_commsLine = 0;
-		_commsAt = 1.0;
+		_commsAt = 0.4;
 		_shotSeen = _meta.Loop > 1;
-		_state = State.Play;
+		_view.FocusOverride = null;
+		_view.SetReplay(false);
+		_hud.Footage(null);
+		if (_state != State.Title) _state = State.Play;
 		GD.Print($"[loop] {_meta.Loop} starts; knows {_meta.Known.Count} facts");
 		// Loop 2+: the night opens at 22:03, the AI already talking, and it catches you again.
 		Dispatch(_night.Step([]));
 		if (_meta.Loop > 1) Caught();
+	}
+
+	/** Start over from 22:03, right now: a new loop, everything you know kept. */
+	void Restart(string why = "")
+	{
+		_meta.Loop++;
+		_hud.Menu.Close();
+		_view.Glitch(1.4f);
+		_sfx.Play("hop", -4, 0.6f);
+		_state = State.Play;
+		StartLoop();
+		_hud.Toast(why != "" ? why : $"NIGHT {_meta.Loop}: 22:03 again. You keep what you know.", Hud.Cyan);
 	}
 
 	/** The AI catches your mind as you die: the world drops into the mesh, and you're carried into the nearest head. */
@@ -125,12 +156,9 @@ public partial class Session : Node
 		_hud.SetWorldUiVisible(true);
 		_view.FocusOverride = null;
 		_view.Zoom(1f);
-		Objective(_meta.FootageFound
-			? "Find the dark guest. They went up to the gala."
-			: "Find out who shot you. Security, east corridor, keeps the camera archive.");
-		if (_night.Host is { } host) Tip("host", $"You're inside {host.Name}. Walk them with WASD. Tab reads their mind.");
+		if (_night.Host is { } host) Tip("host", $"You're inside {host.Name} now. SPACE: hop into anyone you can see.");
 		var body = _night.Agents[_night.BodyIndex];
-		_view.MeshPulse(1.6f);
+		_view.MeshPulse(1.2f);
 		_view.Glitch(1.2f);
 		if (_night.Host is { } h) _view.Overlay.Beam(WorldView.At3(body, 0.4f), WorldView.At3(h, 1.6f), new Color(0.35f, 1f, 1f), 1.1f);
 		_sfx.Play("hop", -2, 0.7f);
@@ -138,12 +166,16 @@ public partial class Session : Node
 
 	Vector3 EyesNow() => _night.Ghost.Kind == HostKind.Camera
 		? new Vector3(_def.Cameras[_night.Ghost.Index].At.X + 0.5f, 2.35f, _def.Cameras[_night.Ghost.Index].At.Y + 0.5f)
-		: _night.Host is { } h ? WorldView.At3(h, 1.6f) : Vector3.Zero;
+		: _night.Host is { } h ? WorldView.At3(h, 1.6f)
+		: _night.Ghost.Index >= 0 && _night.Ghost.Index < _night.Agents.Count ? WorldView.At3(_night.Agents[_night.Ghost.Index], 0.6f) : Vector3.Zero;
 
 	public override void _Process(double delta)
 	{
-		var dt = Math.Min(delta, 0.1);
 		var modal = _hud.Card.Visible || _hud.Menu.Visible;
+		Engine.TimeScale = modal ? 1 : TimeScale();
+		Input.MouseMode = !modal && _state is State.Play or State.Aim ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+		var dt = Math.Min(delta, 0.1);
+		_auto?.Tick(dt, _state == State.Title, modal);
 		switch (_state)
 		{
 			case State.Play when !modal:
@@ -155,7 +187,8 @@ public partial class Session : Node
 				for (var i = 0; i < 90 && _state == State.Skip; i++) StepOnce();
 				if (_state == State.Skip && (_night.GameSeconds >= _skipUntil || _night.Phase != Phase.Night)) EndSkip("");
 				break;
-			case State.Aim:
+			case State.Aim when !modal:
+				Run(dt);
 				Aim();
 				break;
 			case State.Footage:
@@ -164,12 +197,24 @@ public partial class Session : Node
 		}
 		_view.Sync(dt, _state == State.Aim);
 		_hud.Sync(_night, _view, dt);
+		_hud.Ejected(_night.Ghost.Ejected > 0 ? _night.Ghost.Ejected / (float)Night.EjectTicks : -1);
 		// The score follows the pressure: calm, uneasy, then the drums; it sinks when time freezes.
 		_music.SetIntensity(_night.PurgeTicks >= 0 ? 1f : _night.Phase != Phase.Night ? 0f : Math.Max(_night.Alert / 100f, _night.Trace / 160f));
 		_music.SetFrozen(_state == State.Aim);
 		_music.SetDucked(_hud.Card.Visible || _state == State.Footage);
 		Hints();
+		Goals();
+		Reticle();
 		_eyes3 = EyesNow();
+	}
+
+	double TimeScale()
+	{
+		var now = Now;
+		if (now < _hitStopUntil) return 0.03;
+		if (_state == State.Aim) return _night.Ghost.Ejected > 0 ? 0.2 : 0.05;
+		if (now < _slowUntil) return 0.3;
+		return 1;
 	}
 
 	/** The fixed-step loop: input becomes commands, commands go into the next tick. */
@@ -177,21 +222,74 @@ public partial class Session : Node
 	{
 		_acc += dt;
 		var steps = 0;
-		while (_acc >= 1.0 / Night.TPS && steps++ < 6 && _state == State.Play)
+		while (_acc >= 1.0 / Night.TPS && steps++ < 6 && _state is State.Play or State.Aim)
 		{
 			_acc -= 1.0 / Night.TPS;
-			var move = Input.GetVector(Controls.Left, Controls.Right, Controls.Up, Controls.Down);
-			if (_night.Ghost.Kind == HostKind.Camera)
-			{
-				if (Math.Abs(move.X) > 0.3f) _queue.Add(new Command(CommandKind.Pan, move.X < 0 ? 1 : -1));
-			}
-			else
-			{
-				var (dx, dy) = _view.MapMove(move);
-				_queue.Add(new Command(CommandKind.Move, Ghostline.Core.Dirs.Atan2Brads(dy, dx), dx == 0 && dy == 0 ? 0 : 256));
-			}
+			if (_state == State.Play) Steer();
 			StepOnce();
 		}
+	}
+
+	/** This tick's input: where to go, where to look, whether to swing or fire. */
+	void Steer()
+	{
+		var move = _auto?.Move ?? Input.GetVector(Controls.Left, Controls.Right, Controls.Up, Controls.Down);
+		if (_night.Ghost.Kind == HostKind.Camera)
+		{
+			if (Math.Abs(move.X) > 0.3f) _queue.Add(new Command(CommandKind.Pan, move.X < 0 ? 1 : -1));
+			return;
+		}
+		if (_night.Host is not { } h) return;
+		var w = ScreenToGround(move);
+		var mag = Math.Min(1f, move.Length());
+		_queue.Add(mag < 0.05f
+			? new Command(CommandKind.Move)
+			: new Command(CommandKind.Move, Brads(w), (int)(mag * 256), Input.IsActionPressed(Controls.Sneak) ? 1 : 0));
+		if (AimPoint() is { } aim)
+		{
+			var d = aim - WorldView.FromQ8(h.X, h.Y);
+			if (d.LengthSquared() > 1) _queue.Add(new Command(CommandKind.Face, Dirs.Atan2Brads((int)(d.Y * 64), (int)(d.X * 64))));
+		}
+		if (_auto?.Attack ?? Input.IsActionPressed(Controls.Attack)) _queue.Add(new Command(CommandKind.Attack));
+	}
+
+	/** A screen direction (x right, y down) as a direction on the floor, in the sim's plane. */
+	Vector2 ScreenToGround(Vector2 s)
+	{
+		var yaw = Mathf.DegToRad(_view.Yaw);
+		var right = new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw));
+		var down = new Vector2(MathF.Sin(yaw), MathF.Cos(yaw));
+		return right * s.X + down * s.Y;
+	}
+
+	static int Brads(Vector2 w) => Dirs.Atan2Brads((int)MathF.Round(w.Y * 1024), (int)MathF.Round(w.X * 1024));
+
+	/** Where you're aiming on the floor (world pixels): the mouse, or the right stick from your host. */
+	Vector2? AimPoint()
+	{
+		if (_auto != null) return _auto.Aim;
+		if (_night.Host is not { } h) return null;
+		var stick = Input.GetVector(Controls.AimLeft, Controls.AimRight, Controls.AimUp, Controls.AimDown);
+		if (stick.LengthSquared() > 0.09f)
+		{
+			_padAim = true;
+			_padDir = stick.Normalized();
+		}
+		if (_padAim) return WorldView.FromQ8(h.X, h.Y) + ScreenToGround(_padDir) * WorldView.Px * 3;
+		return _view.ScreenToWorld(_view.GetViewport().GetMousePosition());
+	}
+
+	void Reticle()
+	{
+		var show = _state == State.Play && !_hud.Card.Visible && !_hud.Menu.Visible && _night.Host is { Mode: Mode.Possessed };
+		if (!show || AimPoint() is not { } aim)
+		{
+			_hud.Reticle(null, false, 1);
+			return;
+		}
+		var h = _night.Host!;
+		var max = h.Armed ? Night.FireTicks : Night.StrikeTicks;
+		_hud.Reticle(_view.WorldToScreen(aim), h.Armed && !_night.Ghost.InBody, 1f - Math.Clamp(h.Cooldown / (float)max, 0, 1));
 	}
 
 	void StepOnce()
@@ -199,18 +297,49 @@ public partial class Session : Node
 		var events = _night.Step(_queue);
 		_queue.Clear();
 		Dispatch(events);
-		if (_state == State.Play && _night.Host is { Pose: Pose.Walk } h && _night.Tick % (h.Running ? 7 : 11) == 0) _sfx.Play("step", -8, 0.9f + (_night.Tick % 3) * 0.08f);
+		Footsteps();
+		// Your host just went down: the world slows, everyone you can still reach lights up.
+		if (_night.Ghost.Ejected > 0 && _state == State.Play) BeginAim(ejected: true);
+		if (_state == State.Aim && _night.Ghost.Ejected <= 0 && _night.Ghost.Kind == HostKind.None) _state = State.Play;
+	}
+
+	/** Steps by distance walked, so they keep time with the legs (softer when sneaking). */
+	void Footsteps()
+	{
+		if (_night.Host is not { } h)
+		{
+			_stepQ8 = 0;
+			return;
+		}
+		var moved = Math.Abs(h.X - _lastX) + Math.Abs(h.Y - _lastY);
+		_lastX = h.X;
+		_lastY = h.Y;
+		if (moved > 64) return; // a hop, not a step
+		_stepQ8 += moved;
+		if (_stepQ8 < 190) return;
+		_stepQ8 = 0;
+		_sfx.Play("step", h.Sneaking ? -16 : -8, 0.9f + (_night.Tick % 3) * 0.08f);
 	}
 
 	public override void _UnhandledInput(InputEvent e)
 	{
 		if (_hud.Card.Visible || _hud.Menu.Visible) return;
+		if (e is InputEventMouseMotion) _padAim = false;
+		if (_state == State.Footage)
+		{
+			if (e.IsPressed() && !e.IsEcho() && e is not (InputEventMouseMotion or InputEventJoypadMotion)) EndFootage();
+			GetViewport().SetInputAsHandled();
+			return;
+		}
 		if (_state == State.Aim)
 		{
-			if (e.IsActionPressed(Controls.Pause) || e.IsActionPressed(Controls.Deflect) || e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+			var ejected = _night.Ghost.Ejected > 0;
+			if (!ejected && (e.IsActionPressed(Controls.Pause) || e.IsActionPressed(Controls.Cancel)))
 				_state = State.Play;
-			else if (e.IsActionPressed(Controls.Hop) || e.IsActionPressed(Controls.Interact) || e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+			else if (e.IsActionPressed(Controls.Hop) || e.IsActionPressed(Controls.Interact) || e.IsActionPressed(Controls.Attack))
 				ConfirmHop();
+			else if (e.IsActionReleased(Controls.Hop) && Now - _aimOpened > 0.25)
+				ConfirmHop(); // held to aim, let go to jump
 			else if (e.IsActionPressed(Controls.Left) || e.IsActionPressed(Controls.Right) || e.IsActionPressed(Controls.Up) || e.IsActionPressed(Controls.Down))
 				Cycle(Input.GetVector(Controls.Left, Controls.Right, Controls.Up, Controls.Down));
 			GetViewport().SetInputAsHandled();
@@ -223,19 +352,19 @@ public partial class Session : Node
 		}
 		if (_state != State.Play) return;
 		if (e.IsActionPressed(Controls.Pause)) OpenHelp();
+		else if (e.IsActionPressed(Controls.Restart)) Restart();
 		else if (e.IsActionPressed(Controls.Hop)) BeginAim();
 		else if (e.IsActionPressed(Controls.Interact)) Interact();
 		else if (e.IsActionPressed(Controls.Mind)) OpenMind();
 		else if (e.IsActionPressed(Controls.Board)) OpenBoard();
 		else if (e.IsActionPressed(Controls.Mesh)) OpenMesh();
 		else if (e.IsActionPressed(Controls.Deflect)) _queue.Add(new Command(CommandKind.Deflect));
-		else if (e.IsActionPressed(Controls.Shoot)) _queue.Add(new Command(CommandKind.Attack));
 		else if (e.IsActionPressed(Controls.Wait)) BeginSkip();
 	}
 
 	// ------------------------------------------------------------------ hopping
 
-	void BeginAim()
+	void BeginAim(bool ejected = false)
 	{
 		if (_night.Ghost.InBody)
 		{
@@ -244,13 +373,14 @@ public partial class Session : Node
 		}
 		if (!_night.CanHop) return;
 		_targets = _night.HopTargets();
-		if (_targets.Count == 0)
+		if (_targets.Count == 0 && !ejected)
 		{
-			_hud.Toast("Nobody with an implant in sight. Walk your host closer to someone (WASD).", Hud.Dim);
+			_hud.Toast("No one with an implant in sight.", Hud.Dim);
 			return;
 		}
 		_state = State.Aim;
-		_selected = Nearest(_view.GetViewport().GetMousePosition(), 1e9f);
+		_aimOpened = Now;
+		_selected = _padAim || _auto != null ? NearestToHost() : Nearest(_view.GetViewport().GetMousePosition(), 1e9f);
 		_sfx.Play("ui", -6, 0.6f);
 	}
 
@@ -258,11 +388,22 @@ public partial class Session : Node
 
 	void Aim()
 	{
+		// The world still crawls: keep the list fresh, and keep whoever was picked picked.
+		var picked = _selected >= 0 && _selected < _targets.Count ? _targets[_selected] : (HopTarget?)null;
+		_targets = _night.HopTargets();
+		_selected = picked is { } p ? _targets.FindIndex(t => t.Kind == p.Kind && t.Index == p.Index) : -1;
+		if (_selected < 0 && _targets.Count > 0) _selected = NearestToHost();
 		// The mouse picks whoever it's nearest to on screen.
-		if (Input.GetLastMouseVelocity().LengthSquared() > 4)
+		if (_auto == null && Input.GetLastMouseVelocity().LengthSquared() > 4)
 		{
-			var n = Nearest(_view.GetViewport().GetMousePosition(), 60);
+			var n = Nearest(_view.GetViewport().GetMousePosition(), 80);
 			if (n >= 0) _selected = n;
+		}
+		if (_auto?.HopTo is { } want && _targets.FindIndex(t => t.Kind == HostKind.Agent && t.Index == want) is var w and >= 0)
+		{
+			_selected = w;
+			ConfirmHop();
+			return;
 		}
 		_view.Overlay.Targets = _targets;
 		_view.Overlay.Selected = _selected;
@@ -283,6 +424,8 @@ public partial class Session : Node
 		}
 		return best;
 	}
+
+	int NearestToHost() => _targets.Count == 0 ? -1 : Nearest(_view.ScreenOf(_eyes3), 1e9f);
 
 	/** Stick or keys: jump to the next target in that direction on screen from the current one. */
 	void Cycle(Vector2 dir)
@@ -315,13 +458,14 @@ public partial class Session : Node
 	{
 		if (_selected < 0 || _selected >= _targets.Count)
 		{
-			_state = State.Play;
+			if (_night.Ghost.Ejected <= 0) _state = State.Play;
 			return;
 		}
 		var t = _targets[_selected];
 		_queue.Add(t.Kind == HostKind.Camera ? new Command(CommandKind.HopCamera, t.Index) : new Command(CommandKind.Hop, t.Index));
 		_state = State.Play;
-		_acc = 1.0 / Night.TPS;
+		_view.Overlay.Targets = [];
+		StepOnce();
 	}
 
 	// ------------------------------------------------------------------ waiting in the mesh
@@ -346,17 +490,15 @@ public partial class Session : Node
 	void OpenHelp() => _hud.Menu.Open("PAUSED", [
 		new Menu.Entry("Resume", () => Controls.Help, Activate: _hud.Menu.Close),
 		new Menu.Entry("Controls", () => Controls.Help),
-		new Menu.Entry("Restart this loop", () => "Start the night over from 22:03. Everything you know, you keep.", Hud.Amber, () =>
-		{
-			_hud.Menu.Close();
-			StartLoop();
-		}),
+		new Menu.Entry("Briefing", () => string.Join("\n\n", _def.Briefing.Briefing.Select(l => $"[color=#ffb840]{Esc(_def.Briefing.HandlerName)}:[/color] {Esc(l)}"))),
+		new Menu.Entry("Restart the night (R)", () => "Start over from 22:03. Everything you know, you keep.", Hud.Amber, () => Restart()),
 		new Menu.Entry("Quit", () => "Your body stays where it fell.", Hud.Red, () => GetTree().Quit()),
 	], foot: "Esc / B to resume");
 
-	/** The standing goal, shown at the top once the opening is over. */
+	/** The standing goal, under the clock. */
 	void Objective(string text)
 	{
+		if (text == _objective) return;
 		_objective = text;
 		_hud.Objective(text);
 	}
@@ -365,7 +507,7 @@ public partial class Session : Node
 	void Tip(string key, string text, double delay = 0.6)
 	{
 		if (!_tips.Add(key)) return;
-		GetTree().CreateTimer(delay).Timeout += () => _hud.Toast(text, Hud.Dim);
+		GetTree().CreateTimer(delay, true, false, true).Timeout += () => _hud.Toast(text, Hud.Dim);
 	}
 
 	void OpenMind()
@@ -403,7 +545,7 @@ public partial class Session : Node
 
 	void Interact()
 	{
-		var t = Array.FindIndex(_def.Terminals, x => _night.TerminalInReach(Array.IndexOf(_def.Terminals, x)));
+		var t = Array.FindIndex(_def.Terminals, x => _night.TerminalInReach(x.Index));
 		if (t < 0)
 		{
 			_hud.Toast(_night.Ghost.InBody ? "Not now. Get your bearings." : "Nothing to use here. Stand next to a terminal.", Hud.Dim);
@@ -411,6 +553,13 @@ public partial class Session : Node
 		}
 		if (_night.Ghost.InBody) return;
 		var term = _def.Terminals[t];
+		// The archive is why you came: it plays straight away.
+		if (term.Id == "term_security_cctv" && !_meta.FootageFound)
+		{
+			_queue.Add(new Command(CommandKind.WatchFootage));
+			StepOnce();
+			return;
+		}
 		var entries = new List<Menu.Entry>();
 		if (term.Id == "term_security_cctv")
 			entries.Add(new Menu.Entry("▶ CCTV ARCHIVE: 22:00-22:05", () => "Lobby and atrium cameras, tonight. Press to play.", Hud.Amber, () =>
@@ -495,38 +644,34 @@ public partial class Session : Node
 
 	static string Esc(string s) => s.Replace("[", "[lb]");
 
-	// ------------------------------------------------------------------ the opening's comms
+	// ------------------------------------------------------------------ the opening
 
-	/** Loop 1, 22:02: the masked guest steps onto the bridge; the camera opens up to show you both. */
+	/** Loop 1: the masked guest steps onto the bridge; the camera opens up to show you both. */
 	void FrameTheShot()
 	{
 		if (_night.Phase != Phase.Opening || _meta.Loop > 1)
 		{
-			if (_view.FocusOverride != null && _night.Phase == Phase.Night && _hud.Card.Visible == false && Engine.TimeScale >= 1)
-			{
+			if (_view.FocusOverride != null && _night.Phase == Phase.Night && !_hud.Card.Visible && Now >= _slowUntil)
 				_view.FocusOverride = null;
-				_view.Zoom(1f);
-			}
 			return;
 		}
 		var shooter = _night.Agents[_night.ShooterIndex];
 		if (shooter.Mode == Mode.Gone) return;
 		var body = _night.Agents[_night.BodyIndex];
 		_view.FocusOverride = WorldView.At3(body, 0).Lerp(WorldView.At3(shooter, 0), 0.5f);
-		var gap = WorldView.At3(body, 0).DistanceTo(WorldView.At3(shooter, 0));
-		_view.Zoom(Math.Clamp(9f / Math.Max(gap, 1f), 0.55f, 1f));
 	}
 
+	/** The handler in your ear: three lines while you walk out onto ninety-nine. */
 	void Comms(double dt)
 	{
 		if (_meta.Loop > 1 || _night.Phase != Phase.Opening) return;
 		_commsAt -= dt;
 		if (_commsAt > 0) return;
 		var lines = _def.Briefing.Briefing;
-		if (_commsLine < lines.Length)
+		if (_commsLine < Math.Min(Briefed, lines.Length))
 		{
 			_hud.Comms($"{_def.Briefing.HandlerName}: {lines[_commsLine++]}");
-			_commsAt = 5.2;
+			_commsAt = 4.0;
 		}
 		else _hud.Comms("");
 	}
@@ -553,36 +698,53 @@ public partial class Session : Node
 						_music.Stinger("hop");
 						_view.Glitch(0.8f);
 						_view.Overlay.Beam(_eyes3, EyesNow(), new Color(0.35f, 1f, 1f), 0.35f);
-						Tip("hop", "Every hop leaves a TRACE. With the floor on ALERT and your trace high, the mesh purges you and the night starts over.", 1.5);
+						if (_night.Host is { Role: "security" }) Tip("guard", "A guard: armed, and Security opens for them. Click to shoot. Shooting makes you fair game.", 0.8);
+						else Tip("hop", "Hops leave a TRACE. With the floor on ALERT and your trace high, the mesh purges you.", 1.5);
 					}
+					_lastX = _night.Host?.X ?? 0;
+					_lastY = _night.Host?.Y ?? 0;
 					break;
 				case EventKind.DoorOpen when e.B >= 0 && Visible(e.B):
 					_sfx.Play("door", -6);
 					break;
 				case EventKind.AlertLevel when e.A >= 1:
 					_sfx.Play("alert", -2);
+					if (e.A >= 2) Interrupt("The floor is on alert.");
 					break;
 				case EventKind.Shot:
-					_sfx.Play("shot");
-					var shooter = _night.Agents[e.A];
-					_view.Noise(WorldView.FromQ8(shooter.X, shooter.Y), 14);
-					_view.MuzzleFlash(WorldView.At3(shooter, 0));
-					if (e.B >= 0) _view.Overlay.Beam(WorldView.At3(shooter, 1.45f), WorldView.At3(_night.Agents[e.B], 1.3f), new Color(1f, 0.85f, 0.6f), 0.12f);
-					if (e.B == _night.BodyIndex && !_shotSeen)
+					Shot(e);
+					break;
+				case EventKind.Strike:
+					_sfx.Play("punch", -2, 0.9f + GD.Randf() * 0.2f);
+					if (IsHost(e.A) || (e.B >= 0 && IsHost(e.B))) _view.Shake(0.35f);
+					break;
+				case EventKind.Killed:
+					_sfx.Play("fall", -4);
+					if (e.B >= 0 && IsHost(e.B))
 					{
-						// 22:03. Slow it down; let it land; then black.
-						_shotSeen = true;
-						_hud.Comms("");
-						Interrupt();
-						_view.Hurt(1f);
-						_hud.SetWorldUiVisible(false);
-						Engine.TimeScale = 0.25;
-						GetTree().CreateTimer(1.8, true, false, true).Timeout += () =>
-						{
-							Engine.TimeScale = 1;
-							DeathCard();
-						};
+						_sfx.Play("kill", -6);
+						_hitStopUntil = Now + 0.07;
+						_view.Shake(0.6f);
 					}
+					break;
+				case EventKind.KnockedOut:
+					_sfx.Play("fall", -6);
+					if (e.B >= 0 && IsHost(e.B)) _hitStopUntil = Now + 0.05;
+					break;
+				case EventKind.GunPickup:
+					_sfx.Play("pickup", -2);
+					if (IsHost(e.A)) _hud.Toast("ARMED: one shot, one body. Click to fire.", Hud.Red);
+					break;
+				case EventKind.Engage when e.B >= 0 && IsHost(e.B):
+					_sfx.Play("alert", -8, 1.4f);
+					Tip("engage", "A red line: they're about to fire. Get out of it, or out of that body.", 0);
+					break;
+				case EventKind.HostKilled:
+					_view.Hurt(1f);
+					_view.Glitch(1.2f);
+					_view.MeshPulse(0.6f);
+					_sfx.Play("lockout", -4, 0.8f);
+					_music.Stinger("hop");
 					break;
 				case EventKind.FactLearned when e.Text != null:
 					var f = _def.Fact(e.Text);
@@ -619,15 +781,11 @@ public partial class Session : Node
 					Interrupt("Someone's noticed you.");
 					break;
 				case EventKind.Radio:
-					_hud.Toast("Security radioed something in.", Hud.Amber);
 					Interrupt("Security radioed something in.");
 					break;
 				case EventKind.Report:
 					_hud.Toast($"{_night.Agents[e.A].Name} reported something to security.", Hud.Amber);
 					Interrupt("Someone reported something.");
-					break;
-				case EventKind.AlertLevel when e.A >= 2:
-					Interrupt("The floor is on alert.");
 					break;
 				case EventKind.PurgeWarning:
 					_hud.Toast("MESH PURGE: they're sweeping for your signal. Stop hopping, go quiet.", Hud.Red);
@@ -648,16 +806,41 @@ public partial class Session : Node
 					break;
 				case EventKind.LoopEnd:
 					Interrupt();
-					CallDeferred(MethodName.LoopCard, e.A);
+					CallDeferred(MethodName.LoopEnded, e.A);
 					break;
 			}
+		}
+	}
+
+	/** A gun goes off: flash, tracer, the room jumps; at 22:03 the world slows and goes red. */
+	void Shot(SimEvent e)
+	{
+		var shooter = _night.Agents[e.A];
+		var killer = e.A == _night.ShooterIndex;
+		_sfx.Play(killer ? "shot" : "gunfire", killer ? 0 : -1, 0.95f + GD.Randf() * 0.1f);
+		_view.Noise(WorldView.FromQ8(shooter.X, shooter.Y), 14);
+		_view.MuzzleFlash(WorldView.At3(shooter, 0));
+		var end = e.B >= 0 ? WorldView.At3(_night.Agents[e.B], 1.3f) : WorldView.Q8To3(e.X, e.Y, 1.3f);
+		_view.Overlay.Beam(WorldView.At3(shooter, 1.4f), end, new Color(1f, 0.85f, 0.6f), 0.1f);
+		if (IsHost(e.A)) _view.Shake(0.4f);
+		if (e.B == _night.BodyIndex && !_shotSeen)
+		{
+			// 22:03. It slows, it lands, then black.
+			_shotSeen = true;
+			_hud.Comms("");
+			Interrupt();
+			_view.Hurt(1f);
+			_view.Shake(1f);
+			_hud.SetWorldUiVisible(false);
+			_slowUntil = Now + 0.9;
+			GetTree().CreateTimer(0.9, true, false, true).Timeout += DeathCard;
 		}
 	}
 
 	void Interrupt(string why = "")
 	{
 		if (_state == State.Skip) EndSkip(why);
-		if (_state == State.Aim) _state = State.Play;
+		if (_state == State.Aim && _night.Ghost.Ejected <= 0) _state = State.Play;
 	}
 
 	bool IsHost(int agent) => _night.Ghost.Kind == HostKind.Agent && _night.Ghost.Index == agent;
@@ -673,25 +856,30 @@ public partial class Session : Node
 	void DeathCard()
 	{
 		_music.Stinger("death");
-		var b = _def.Briefing;
-		_hud.Card.Show("22:03", [$"[i]{b.LastWords}[/i]", .. b.DeathCard], Caught, "press any key");
+		_hud.Card.Show("22:03", [$"[i]{_def.Briefing.LastWords}[/i]"], Caught, "", auto: 1.8);
 	}
 
-	void LoopCard(int why)
+	/** Killed or purged: straight back to 22:03. Only dawn gets a card. */
+	void LoopEnded(int why)
 	{
 		var end = (LoopEnd)why;
 		if (end == LoopEnd.Footage) return;
-		var title = end == LoopEnd.Purged ? "PURGED" : "05:00";
-		if (end == LoopEnd.Dawn) _music.Stinger("dawn");
-		else _sfx.Play("card");
-		var lines = new List<string> { end == LoopEnd.Purged ? "The mesh found you and burned you out." : "The AI wakes. The arcology holds its breath. Then it is 22:00 again." };
+		if (end == LoopEnd.Killed)
+		{
+			Restart("The mesh lost you in a dead body. 22:03 again.");
+			return;
+		}
+		if (end == LoopEnd.Purged)
+		{
+			_sfx.Play("card");
+			Restart("PURGED: the mesh burned you out. 22:03 again.");
+			return;
+		}
+		_music.Stinger("dawn");
+		var lines = new List<string> { "The AI wakes. The arcology holds its breath. Then it is 22:00 again." };
 		lines.AddRange(_def.Briefing.LoopCard.Select(l => l.Replace("{loop}", (_meta.Loop + 1).ToString())));
 		lines.Add($"[color=#73f2ff]You keep what you learned: {_meta.Known.Count} facts.[/color]");
-		_hud.Card.Show(title, lines, () =>
-		{
-			_meta.Loop++;
-			StartLoop();
-		});
+		_hud.Card.Show("05:00", lines, () => Restart());
 	}
 
 	// ------------------------------------------------------------------ the 22:03 footage
@@ -699,14 +887,14 @@ public partial class Session : Node
 	void BeginFootage()
 	{
 		_state = State.Footage;
-		_footFrame = 0;
-		_footHold = 0;
+		_footT = 0;
 		_view.SetReplay(true);
 		_hud.SetWorldUiVisible(false);
 		_sfx.Hum(false);
 		_music.Stinger("footage");
 	}
 
+	/** The recording plays at its own speed (15 frames a second, as recorded), then holds on the shooter. */
 	void Footage()
 	{
 		var frames = _night.Footage;
@@ -715,48 +903,50 @@ public partial class Session : Node
 			EndFootage();
 			return;
 		}
-		var i = Math.Min(_footFrame / 2, frames.Count - 1);
+		var before = (int)(_footT * 15);
+		_footT += GetProcessDeltaTime();
+		var at = (int)(_footT * 15);
+		var i = Math.Min(at, frames.Count - 1);
+		var hold = at - (frames.Count - 1);
 		Vector2? body = null, gunman = null;
 		foreach (var a in frames[i])
 		{
 			if (a.Index == _night.BodyIndex) body = WorldView.FromQ8(a.X, a.Y);
 			if (a.Index == _night.ShooterIndex) gunman = WorldView.FromQ8(a.X, a.Y);
 		}
-		var mark = _footHold > 0 && gunman is { } g ? g
+		var mark = hold > 0 && gunman is { } g ? g
 			: body is { } b2 && gunman is { } g2 ? b2.Lerp(g2, 0.5f)
 			: body ?? WorldView.CellCentre(_def.Opening.AgentMark);
-		if (_footHold == 1) _view.Zoom(2.6f);
+		_view.Zoom(hold > 0 ? 2f : 1f);
 		_view.ShowFootage(frames[i], mark, i * 2);
 		var sec = _night.FootageClock[i];
-		var blink = (_footFrame / 20) % 2 == 0 ? "●" : " ";
+		var blink = (int)(_footT * 1.5) % 2 == 0 ? "●" : " ";
 		Vector2? tag = null;
-		if (_footHold > 0)
+		if (hold > 0)
 			foreach (var a in frames[i])
 				if (a.Index == _night.ShooterIndex) tag = _view.ScreenOf(WorldView.Q8To3(a.X, a.Y, -0.2f));
 		_hud.Footage($"CAM RING-E   {blink} REC   {(22 * 60 + sec / 60) / 60 % 24:00}:{sec / 60 % 60:00}:{sec % 60:00}", tag, "▲ NO MESH SIGNATURE");
-		if (_footFrame / 2 == _night.FootageShotFrame && _footFrame % 2 == 0)
+		if (before <= _night.FootageShotFrame && at > _night.FootageShotFrame)
 		{
 			_sfx.Play("shot", -6);
 			_hud.Flash(0.7f);
 			_view.Shake(0.6f);
 		}
-		if (_footFrame / 2 < frames.Count - 1) _footFrame++;
-		else if (++_footHold > 200) EndFootage();
+		if (hold > 30) EndFootage();
 	}
 
 	void EndFootage()
 	{
+		if (_state != State.Footage) return;
 		_hud.Footage(null);
-		Objective("Find the dark guest. They went up to the gala.");
 		_sfx.Hum(true);
 		_sfx.Play("card");
 		_view.SetReplay(false);
+		_view.Zoom(1f);
 		_state = State.Play;
 		var b = _def.Briefing;
-		_hud.Card.Show(b.DemoEndTitle, [.. b.DemoEndLines, "[color=#ffb840]THE SHOOTER HAS NO MESH SIGNATURE.[/color]"], () =>
-		{
-			_hud.SetWorldUiVisible(true);
-		}, "press any key to keep exploring this night");
+		_hud.Card.Show(b.DemoEndTitle, [.. b.DemoEndLines, "[color=#ffb840]THE SHOOTER HAS NO MESH SIGNATURE.[/color]"],
+			() => _hud.SetWorldUiVisible(true), "press any key (R starts the night over)");
 	}
 
 	// ------------------------------------------------------------------ hints
@@ -766,12 +956,13 @@ public partial class Session : Node
 		if (_hud.Card.Visible || _hud.Menu.Visible) return;
 		var h = _state switch
 		{
-			State.Aim => "Choose: mouse / WASD / stick · Space, click or A to hop · Esc or B to cancel",
+			State.Aim when _night.Ghost.Ejected > 0 => "Click someone · Space / A: hop out now",
+			State.Aim => "Click / Space / A: hop · WASD / stick: choose · Esc / B: cancel",
 			State.Skip => $"Waiting in the mesh until {(_skipUntil / 3600 + 22) % 24:00}:00… any key to stop",
-			State.Footage => "CCTV ARCHIVE · LOBBY / ATRIUM · 22:02",
-			_ when _night.Ghost.InBody => "WASD move · Esc help",
-			_ when _night.Ghost.Kind == HostKind.Camera => "A/D pan · Space hop · M mesh · C board · T wait · Esc help",
-			_ => "WASD move · Space hop · Tab mind · E terminal · Q deflect · M mesh · C board · T wait · Esc help",
+			State.Footage => "Any key: skip",
+			_ when _night.Ghost.InBody => "WASD move · Mouse aim · Esc menu",
+			_ when _night.Ghost.Kind == HostKind.Camera => "A/D pan · Space hop · M mesh · R restart · Esc menu",
+			_ => "WASD move · Mouse aim · Click attack · Space hop · E use · R restart · Esc menu",
 		};
 		_hud.Hint(h);
 	}
