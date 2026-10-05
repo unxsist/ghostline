@@ -195,3 +195,18 @@ worth by watching how you use them.
   soft shadows, volumetric haze, bloom, SSR/SSAO/SSIL, and pixelised by a post pass. The isometric
   camera (yaw 35, pitch 55) replaces the flat 3/4 view. The Blender-to-sprite pipeline in this plan
   is superseded; Blender may still author hero meshes later.
+- **2026-10-05, sharp, fast and loud:** the first Mac build played blurry, slow
+  and unclear. The slice is reworked:
+  razor-sharp 3D pixel art, Hotline Miami snappiness, more action, no waiting.
+  - Look: a straight-on 3/4 camera (yaw 0, pitch 55) so walls are clean pixel lines; finer pixels
+    (~360 rows); diorama walls (walls in front of rooms cut low); light in hard bands with crisp
+    bloom and hard shadows; no volumetric haze, glow smear or soft AO.
+  - Feel: hosts move at 3.4 m/s in any direction with instant start and stop, aim at the mouse,
+    slide through doorways; the view interpolates between ticks; the camera leans toward the aim.
+  - Action: click attacks. Armed hosts shoot (one hit kills); anyone else punches (a knockout).
+    Guns drop and can be picked up. Gala security contractors (armed, possessable) patrol the floor
+    and fire after a visible 0.4 s telegraph. This drops "civilians are never weapons".
+  - Death: if your host dies you get a breath of slow time to hop out; miss it and the night
+    restarts at once (knowledge kept). Aiming a hop slows time to a crawl instead of freezing it.
+  - Pacing: the loop-1 opening is ~14 s; cards close on one key; the footage is skippable; one goal
+    is always on screen with a marker.

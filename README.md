@@ -27,10 +27,13 @@ Every push to `main` builds macOS, Windows and Linux: see the **latest** release
 
 ## Controls
 
-Keyboard and mouse or a gamepad: WASD / stick to walk your host, Space / X to aim a hop (the
-night freezes while you choose), Tab / Y to read your host's mind, E / A to use a terminal,
-M / RB for the camera mesh, C / Back for the case board, Esc / Start for help. F11 or Alt+Enter
-toggles fullscreen; F3 shows the frame rate.
+Keyboard and mouse or a gamepad:
+- WASD / left stick: move your host. Mouse / right stick: aim. Click / F / RT: attack (armed hosts
+  shoot, anyone else punches). Shift / LT: sneak.
+- Space / right mouse / X: hop into someone you can see (time slows to a crawl while you choose).
+- E / A: use a terminal. R / Back: start the night over. Esc / Start: pause and controls.
+- Tab / Y your host's mind, M / RB the camera mesh, C / R3 the case board, T / LB wait.
+- F11 or Alt+Enter toggles fullscreen; F3 shows the frame rate.
 
 ## Build it yourself
 
