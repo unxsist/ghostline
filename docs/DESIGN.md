@@ -187,3 +187,11 @@ worth by watching how you use them.
   Ex's UMX switching. A live generator mode is decided later.
 - **SFX:** an sfxr port with recipes in JSON5, baked to WAV. The AI's voice is made of glitch
   grains.
+
+## Decision log
+- **2026-10-05, the look changes:** the code-drawn 2D sprites read as generic programmer art.
+  GHOSTLINE now renders real 3D at a low resolution as pixel art with modern lighting (the
+  t3ssel8r route): props, people and the arcology are built in code as low-poly meshes, lit with
+  soft shadows, volumetric haze, bloom, SSR/SSAO/SSIL, and pixelised by a post pass. The isometric
+  camera (yaw 35, pitch 55) replaces the flat 3/4 view. The Blender-to-sprite pipeline in this plan
+  is superseded; Blender may still author hero meshes later.

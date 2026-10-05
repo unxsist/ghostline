@@ -24,6 +24,8 @@ public partial class Hud : CanvasLayer
 	PanelContainer _hostPanel = null!;
 	VBoxContainer _aiBox = null!, _toasts = null!;
 	Control _bubbles = null!;
+	Label _footage = null!, _footageTag = null!;
+	ColorRect _flash = null!;
 	public Menu Menu { get; private set; } = null!;
 	public Card Card { get; private set; } = null!;
 	readonly List<(Label Label, int Agent, float Age)> _bubbleList = [];
@@ -73,8 +75,8 @@ public partial class Hud : CanvasLayer
 		_hostPanel = new PanelContainer();
 		_hostPanel.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
 		_hostPanel.OffsetLeft = 20;
-		_hostPanel.OffsetTop = -112;
-		_hostPanel.OffsetBottom = -20;
+		_hostPanel.OffsetTop = -138;
+		_hostPanel.OffsetBottom = -46;
 		_hostPanel.OffsetRight = 360;
 		_root.AddChild(_hostPanel);
 		var hv = new VBoxContainer();
@@ -101,13 +103,24 @@ public partial class Hud : CanvasLayer
 		_toasts.OffsetBottom = -70;
 		_root.AddChild(_toasts);
 
-		_hint = Text("", 15, Dim);
+		_hint = Text("", 14, Dim);
 		_hint.HorizontalAlignment = HorizontalAlignment.Center;
 		_hint.SetAnchorsPreset(Control.LayoutPreset.CenterBottom);
 		_hint.OffsetLeft = -420;
 		_hint.OffsetRight = 420;
-		_hint.OffsetTop = -40;
+		_hint.OffsetTop = -32;
 		_root.AddChild(_hint);
+
+		_footage = Text("", 20, new Color(0.6f, 1f, 0.7f));
+		_footage.Position = new Vector2(36, 28);
+		_footage.Visible = false;
+		_root.AddChild(_footage);
+		_footageTag = Text("", 15, Amber);
+		_footageTag.Visible = false;
+		_root.AddChild(_footageTag);
+		_flash = new ColorRect { Color = new Color(1, 1, 1, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+		_flash.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+		_root.AddChild(_flash);
 
 		Menu = new Menu(Theme);
 		_root.AddChild(Menu);
@@ -191,7 +204,7 @@ public partial class Hud : CanvasLayer
 				continue;
 			}
 			_bubbleList[i] = (label, agent, age);
-			var p = view.WorldToScreen(WorldView.FromQ8(a.X, a.Y) + new Vector2(0, -34));
+			var p = view.ScreenOfAgent(a);
 			label.Position = (p - new Vector2(label.Size.X / 2, label.Size.Y)).Round();
 			label.Modulate = new Color(1, 1, 1, Math.Clamp((4.2f - age) * 2f, 0, 1));
 		}
@@ -211,6 +224,26 @@ public partial class Hud : CanvasLayer
 	}
 
 	public void Hint(string s) => _hint.Text = s;
+
+	/** The CCTV readout over the footage: camera, timestamp, and the tag on the shooter. */
+	public void Footage(string? text, Vector2? tagAt = null, string tag = "")
+	{
+		_footage.Visible = text != null;
+		_footage.Text = text ?? "";
+		_footageTag.Visible = tagAt != null;
+		if (tagAt is { } p)
+		{
+			_footageTag.Text = tag;
+			_footageTag.Position = (p - new Vector2(_footageTag.Size.X / 2, 0)).Round();
+		}
+	}
+
+	public void Flash(float strength)
+	{
+		_flash.Color = new Color(1, 1, 1, strength);
+		var tw = _flash.CreateTween();
+		tw.TweenProperty(_flash, "color:a", 0f, 0.5);
+	}
 	public void Comms(string s) => _comms.Text = s;
 
 	public void Bubble(int agent, string text, Color col)
@@ -274,7 +307,7 @@ public partial class Hud : CanvasLayer
 	public void SetWorldUiVisible(bool on)
 	{
 		foreach (var c in _root.GetChildren())
-			if (c is CanvasItem ci && c != Menu && c != Card) ci.Visible = on;
+			if (c is CanvasItem ci && c != Menu && c != Card && c != _footage && c != _footageTag && c != _flash) ci.Visible = on;
 	}
 }
 

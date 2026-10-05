@@ -231,6 +231,18 @@ public sealed partial class Night
 		}
 	}
 
+	/** Testing and captures only: put you in a resident directly, no rules. */
+	public void DebugTakeHost(int index)
+	{
+		if (Phase == Phase.Night && index >= 0 && index < Agents.Count && Agents[index].Possessable) TakeHost(Agents[index], quiet: true);
+	}
+
+	/** Testing and captures only: move the host you're in to a cell. */
+	public void DebugPlaceHost(Cell c)
+	{
+		if (Host is { } h && Floor.Open(c)) h.PlaceAt(c);
+	}
+
 	/** Step into a person. Whoever you leave wakes up with a gap. */
 	void TakeHost(Agent a, bool quiet = false)
 	{

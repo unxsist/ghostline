@@ -33,6 +33,7 @@ public partial class Sfx : Node
 		_sounds["alert"] = Render(0.8, (t, k) => Sin(t * (k < 0.5 ? 740 : 554)) * Env(k, 0.01, 1) * 0.2);
 		_sounds["purge"] = Render(1.2, (t, k) => Square(t * (300 + 300 * Math.Abs(Sin(t * 3)))) * 0.14);
 		_sounds["card"] = Render(1.6, (t, k) => (Sin(t * 110) + Sin(t * 164.8) * 0.7 + Sin(t * 220.5) * 0.4) * Env(k, 0.2, 1) * 0.22);
+		_sounds["thunder"] = Render(3.5, (t, k) => (Noise() * 0.6 + Sin(t * 38) * 0.5) * Math.Exp(-k * 3.2) * (0.5 + 0.5 * Math.Abs(Sin(t * 2.3))) * 0.7);
 		_sounds["ui"] = Render(0.06, (t, k) => Sin(t * 1800) * Env(k, 0.002, 1) * 0.12);
 
 		foreach (var _ in new int[10])

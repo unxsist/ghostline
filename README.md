@@ -10,6 +10,12 @@ betrayed you. Then the AI wakes, and the night starts over. Only you and the AI 
 A love letter to Deus Ex, with Dungeon Keeper's possession, Black & White's learning creature and
 Medal of Honor's set pieces. Godot 4.7 (.NET), everything made in code: art, sound, words.
 
+**The look:** pixel art with modern light. The arcology is real 3D, built in code from the same
+map the sim walks on, lit like a contemporary game (soft shadows, haze, bloom, reflections, bounce
+light) and rendered at about 480x270, then made into pixel art by a post pass: crisp silhouette
+outlines, lit creases, a cool-to-warm grade. When you aim a hop the world drops into the implant
+mesh: cold dithered dark, edges in cyan, every mind a node.
+
 ## Play the latest build
 
 Every push to `main` builds macOS, Windows and Linux: see the **latest** release on GitHub.
@@ -34,8 +40,9 @@ The design and its decisions: [docs/DESIGN.md](docs/DESIGN.md). The story bible:
 
 ```
 sim/      plain .NET 10: the deterministic night (Ghostline.Sim), basics (Ghostline.Core),
-          procedural pixel art (Ghostline.PixelGen), the `ghl` CLI, tests
+          the `ghl` CLI, tests
 content/  the authored world as JSONC: floors, residents, terminals, facts, the AI's lines
-godot/    the Godot project: presentation, input, UI (C#)
+godot/    the Godot project (C#): src/Look (shaders, the stage, props and people built in code),
+          src/View (the pixel viewport, camera, marks), src/Game (session, input, sound), src/Ui
 scripts/  check, export, content sync
 ```

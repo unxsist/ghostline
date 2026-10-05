@@ -53,7 +53,7 @@ public sealed class WorldDef
 	public required FactDef[] Facts { get; init; }
 	public required AiLineDef[] AiLines { get; init; }
 	public required BriefingDef Briefing { get; init; }
-	public required NightDef Night { get; init; }
+	public required NightDef Night { get; set; }
 
 	public int RoomIndex(string id) => Array.FindIndex(Rooms, r => r.Id == id);
 	public FactDef? Fact(string id) => Array.Find(Facts, f => f.Id == id);

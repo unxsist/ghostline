@@ -13,6 +13,5 @@
     <!-- The night itself (sim/): plain .NET, tested headless with `dotnet test`. -->
     <ProjectReference Include="../sim/Ghostline.Core/Ghostline.Core.csproj" />
     <ProjectReference Include="../sim/Ghostline.Sim/Ghostline.Sim.csproj" />
-    <ProjectReference Include="../sim/Ghostline.PixelGen/Ghostline.PixelGen.csproj" />
   </ItemGroup>
 </Project>

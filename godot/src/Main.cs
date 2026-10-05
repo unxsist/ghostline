@@ -8,8 +8,12 @@ namespace Ghostline;
  *   --skip-title          straight into the night
  *   --loop <n>            start at loop n (2+ opens at 22:03 as a ghost)
  *   --know a,b,c          start knowing these facts (for testing routes)
+ *   --opening <s>, --night <s>   shorter opening / night (real seconds), for testing
  *   --shot <png>          capture: wait --frames frames (120), save the window, quit
- *   --keys <script>       for captures: "f:action,f:action" presses an input action at frame f
+ *   --at HH:MM            (loop 2+) fast-forward the night to this time first
+ *   --host <id>           step into this resident (testing)
+ *   --keys <script>       for captures: "f:action[:hold],..." presses an input action at frame f
+ *   --tour <dir>          for look-dev: visit the key spots and save one shot of each into dir
  */
 public partial class Main : Node
 {
@@ -31,7 +35,7 @@ public partial class Main : Node
 	public override void _Ready()
 	{
 		AddChild(new Game.Session { Name = "Session" });
-		if (Args.ContainsKey("shot")) AddChild(new Capture());
+		if (Args.ContainsKey("shot") || Args.ContainsKey("tour")) AddChild(new Capture());
 	}
 }
 
@@ -40,7 +44,7 @@ public partial class Capture : Node
 {
 	int _frame;
 	int _frames;
-	readonly List<(int Frame, string Action)> _keys = [];
+	readonly List<(int Frame, string Action, int Hold)> _keys = [];
 
 	public override void _Ready()
 	{
@@ -49,17 +53,40 @@ public partial class Capture : Node
 			foreach (var k in keys.Split(','))
 			{
 				var p = k.Split(':');
-				if (p.Length == 2) _keys.Add((int.Parse(p[0]), p[1]));
+				if (p.Length >= 2) _keys.Add((int.Parse(p[0]), p[1], p.Length > 2 ? int.Parse(p[2]) : 2));
 			}
 	}
+
+	static readonly (string Name, string Host, int X, int Y)[] Tour =
+	[
+		("lobby", "agnes_pillai", 8, 18), ("office", "bettina_arroyo", 26, 32), ("bridge", "milo_fairweather", 30, 17),
+		("server", "pim_hartono", 55, 13), ("security", "ingrid_vasko", 54, 24), ("exec", "corwin_bellamy", 22, 4),
+	];
 
 	public override void _Process(double delta)
 	{
 		_frame++;
-		foreach (var (f, action) in _keys)
+		if (Main.Args.TryGetValue("tour", out var dir))
 		{
-			if (f == _frame) Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = true });
-			if (f + 2 == _frame) Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = false });
+			const int every = 40;
+			var i = (_frame - 10) / every;
+			var phase = (_frame - 10) % every;
+			if (_frame < 10) return;
+			if (i >= Tour.Length) { GetTree().Quit(); return; }
+			var t = Tour[i];
+			if (phase == 0) GetNode<Game.Session>("../Session").DebugFocus(t.Host, new Ghostline.Core.Cell(t.X, t.Y));
+			if (phase == every - 1)
+			{
+				var shot = GetViewport().GetTexture().GetImage();
+				shot.SavePng($"{dir}/{t.Name}.png");
+				GD.Print($"[tour] {t.Name}");
+			}
+			return;
+		}
+		foreach (var (f, action, hold) in _keys)
+		{
+			if (f == _frame) Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = true, Strength = 1 });
+			if (f + hold == _frame) Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = false });
 		}
 		if (_frame < _frames) return;
 		var path = Main.Args["shot"];

@@ -98,15 +98,15 @@
   ],
   // Ceiling lights: colour preset, radius in cells, and whether they cast shadows.
   "lights": [
-    { "at": [6, 17], "color": "cool", "radius": 9, "shadows": true }, { "at": [6, 3], "color": "cool", "radius": 6 },
+    { "at": [6, 17], "color": "warm", "radius": 9, "shadows": true }, { "at": [6, 3], "color": "cool", "radius": 6 }, { "at": [10, 21], "color": "warm", "radius": 6 },
     { "at": [6, 10], "color": "warm", "radius": 5, "flicker": true }, { "at": [8, 27], "color": "dim", "radius": 6 },
     { "at": [6, 32], "color": "warm", "radius": 7, "shadows": true }, { "at": [20, 4], "color": "warm", "radius": 8, "shadows": true },
-    { "at": [33, 4], "color": "warm", "radius": 8 }, { "at": [45, 3], "color": "cool", "radius": 7 }, { "at": [57, 3], "color": "warm", "radius": 8 },
+    { "at": [33, 4], "color": "warm", "radius": 8 }, { "at": [45, 3], "color": "warm", "radius": 7 }, { "at": [57, 3], "color": "warm", "radius": 8 },
     { "at": [16, 9], "color": "cool", "radius": 7 }, { "at": [30, 9], "color": "cool", "radius": 8, "shadows": true }, { "at": [46, 9], "color": "cool", "radius": 7 },
     { "at": [58, 9], "color": "cool", "radius": 6 }, { "at": [16, 26], "color": "cool", "radius": 7 }, { "at": [31, 27], "color": "cool", "radius": 8, "shadows": true },
     { "at": [47, 18], "color": "cool", "radius": 7, "shadows": true }, { "at": [31, 17], "color": "neon", "radius": 12 },
     { "at": [55, 14], "color": "server", "radius": 9, "shadows": true }, { "at": [55, 23], "color": "green", "radius": 8, "shadows": true },
-    { "at": [19, 31], "color": "cool", "radius": 8 }, { "at": [29, 31], "color": "cool", "radius": 8, "shadows": true }, { "at": [39, 31], "color": "cool", "radius": 8 },
+    { "at": [19, 31], "color": "warm", "radius": 8 }, { "at": [29, 31], "color": "warm", "radius": 8, "shadows": true }, { "at": [39, 31], "color": "warm", "radius": 8 },
     { "at": [54, 31], "color": "dim", "radius": 8 }
   ],
   // The opening: where the agent steps out, where the shot comes from, the way up to the gala.

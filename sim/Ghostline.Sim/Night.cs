@@ -45,6 +45,8 @@ public sealed partial class Night
 	int _idleTalk;
 
 	public List<FootageAgent[]> Footage { get; } = [];
+	/** The game second each footage frame was recorded at. */
+	public List<int> FootageClock { get; } = [];
 	public int FootageShotFrame { get; private set; } = -1;
 
 	readonly List<SimEvent> _events = [];
@@ -243,6 +245,7 @@ public sealed partial class Night
 		foreach (var a in Agents)
 			if (a.Present) frame.Add(new FootageAgent(a.Index, a.X, a.Y, a.Facing, a.Pose));
 		Footage.Add([.. frame]);
+		FootageClock.Add(GameSeconds);
 	}
 
 	void Emit(EventKind kind, int a = -1, int b = -1, string? text = null)

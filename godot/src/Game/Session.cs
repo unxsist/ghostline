@@ -39,17 +39,34 @@ public partial class Session : Node
 	{
 		Controls.Register();
 		_def = GameContent.Load();
+		// The world sits on its own canvas layer, so it fills the window like the HUD does.
+		var worldLayer = new CanvasLayer { Layer = 0 };
+		AddChild(worldLayer);
 		_view = new WorldView();
-		AddChild(_view);
+		worldLayer.AddChild(_view);
 		_view.Build(_def);
 		_hud = new Hud();
 		AddChild(_hud);
 		_sfx = new Sfx();
 		AddChild(_sfx);
+		_view.Lightning += () => _sfx.Play("thunder", -3, 0.8f + GD.Randf() * 0.4f);
 
 		if (Main.Args.ContainsKey("loop")) _meta.Loop = int.Parse(Main.Args["loop"]);
+		// Testing: a shorter opening or night (seconds of real time).
+		if (Main.Args.TryGetValue("opening", out var op)) _def.Night = _def.Night with { OpeningRealSeconds = int.Parse(op) };
+		if (Main.Args.TryGetValue("night", out var nt)) _def.Night = _def.Night with { NightRealSeconds = int.Parse(nt) };
 		if (Main.Args.TryGetValue("know", out var know)) foreach (var f in know.Split(',')) _meta.Learn(f);
 		StartLoop();
+		// Testing and captures: fast-forward to a time, then step into someone.
+		if (Main.Args.TryGetValue("at", out var at) && _meta.Loop > 1)
+		{
+			var target = ContentLoader.Clock("--at", at);
+			while (_night.GameSeconds < target && _night.Phase == Phase.Night) _night.Step([]);
+		}
+		if (Main.Args.TryGetValue("host", out var host))
+			_night.DebugTakeHost(Array.FindIndex(_def.Residents, r => r.Id == host));
+		if (Main.Args.TryGetValue("place", out var place) && place.Split(',') is [var px, var py])
+			_night.DebugPlaceHost(new Ghostline.Core.Cell(int.Parse(px), int.Parse(py)));
 		if (Main.Args.ContainsKey("skip-title")) _state = State.Play;
 		else
 		{
@@ -61,6 +78,13 @@ public partial class Session : Node
 				_commsAt = 0.5;
 			}, "press any key to begin");
 		}
+	}
+
+	/** Captures: put you in a resident at a cell, right now (no rules). */
+	public void DebugFocus(string resident, Ghostline.Core.Cell at)
+	{
+		_night.DebugTakeHost(Array.FindIndex(_def.Residents, r => r.Id == resident));
+		_night.DebugPlaceHost(at);
 	}
 
 	void StartLoop()
@@ -119,8 +143,7 @@ public partial class Session : Node
 			}
 			else
 			{
-				var dx = Math.Abs(move.X) > 0.38f ? Math.Sign(move.X) : 0;
-				var dy = Math.Abs(move.Y) > 0.38f ? Math.Sign(move.Y) : 0;
+				var (dx, dy) = _view.MapMove(move);
 				_queue.Add(new Command(CommandKind.Move, dx, dy, Input.IsActionPressed(Controls.Run) ? 1 : 0));
 			}
 			StepOnce();
@@ -179,34 +202,35 @@ public partial class Session : Node
 		_targets = _night.HopTargets();
 		if (_targets.Count == 0)
 		{
-			_hud.Toast("Nobody with an implant in sight.", Hud.Dim);
+			_hud.Toast("Nobody with an implant in sight. Walk your host closer to someone (WASD).", Hud.Dim);
 			return;
 		}
 		_state = State.Aim;
-		var me = _view.ScreenToWorld(_view.GetViewport().GetMousePosition());
-		_selected = Nearest(me, 1e9f);
+		_selected = Nearest(_view.GetViewport().GetMousePosition(), 1e9f);
+		_sfx.Play("ui", -6, 0.6f);
 	}
+
+	Vector2 TargetScreen(int i) => _view.ScreenOf(Marks.Target3(_night, _targets[i]));
 
 	void Aim()
 	{
-		// The mouse picks whoever it's nearest to.
-		var mouse = _view.ScreenToWorld(_view.GetViewport().GetMousePosition());
+		// The mouse picks whoever it's nearest to on screen.
 		if (Input.GetLastMouseVelocity().LengthSquared() > 4)
 		{
-			var n = Nearest(mouse, 28);
+			var n = Nearest(_view.GetViewport().GetMousePosition(), 60);
 			if (n >= 0) _selected = n;
 		}
 		_view.Overlay.Targets = _targets;
 		_view.Overlay.Selected = _selected;
 	}
 
-	int Nearest(Vector2 world, float maxDist)
+	int Nearest(Vector2 screen, float maxDist)
 	{
 		var best = -1;
 		var bestD = maxDist * maxDist;
 		for (var i = 0; i < _targets.Count; i++)
 		{
-			var d = OverlayDraw.TargetPos(_night, _targets[i]).DistanceSquaredTo(world);
+			var d = TargetScreen(i).DistanceSquaredTo(screen);
 			if (d < bestD)
 			{
 				bestD = d;
@@ -216,17 +240,17 @@ public partial class Session : Node
 		return best;
 	}
 
-	/** Stick or keys: jump to the next target in that direction from the current one. */
+	/** Stick or keys: jump to the next target in that direction on screen from the current one. */
 	void Cycle(Vector2 dir)
 	{
 		if (_targets.Count == 0 || dir.LengthSquared() < 0.1f) return;
-		var from = _selected >= 0 ? OverlayDraw.TargetPos(_night, _targets[_selected]) : _view.Cam.Position;
+		var from = _selected >= 0 ? TargetScreen(_selected) : _view.GetViewportRect().Size / 2;
 		var best = -1;
 		var bestScore = float.MaxValue;
 		for (var i = 0; i < _targets.Count; i++)
 		{
 			if (i == _selected) continue;
-			var d = OverlayDraw.TargetPos(_night, _targets[i]) - from;
+			var d = TargetScreen(i) - from;
 			var along = d.Dot(dir.Normalized());
 			if (along <= 1) continue;
 			var score = d.Length() + Math.Abs(d.Cross(dir.Normalized())) * 2;
@@ -236,7 +260,11 @@ public partial class Session : Node
 				best = i;
 			}
 		}
-		if (best >= 0) _selected = best;
+		if (best >= 0)
+		{
+			_selected = best;
+			_sfx.Play("ui", -8, 1.2f);
+		}
 	}
 
 	void ConfirmHop()
@@ -440,7 +468,11 @@ public partial class Session : Node
 					_sfx.Play("ai", -4);
 					break;
 				case EventKind.Possess:
-					if (_night.Phase == Phase.Night && _shotSeen) _sfx.Play(e.B == (int)HostKind.Camera ? "land" : "hop");
+					if (_night.Phase == Phase.Night && _shotSeen)
+					{
+						_sfx.Play(e.B == (int)HostKind.Camera ? "land" : "hop");
+						_view.Glitch(0.8f);
+					}
 					break;
 				case EventKind.DoorOpen when e.B >= 0 && Visible(e.B):
 					_sfx.Play("door", -6);
@@ -504,6 +536,7 @@ public partial class Session : Node
 				case EventKind.PurgeWarning:
 					_hud.Toast("MESH PURGE: they're sweeping for your signal. Stop hopping, go quiet.", Hud.Red);
 					_sfx.Play("purge");
+					_view.Glitch(1.5f);
 					Interrupt("");
 					break;
 				case EventKind.PurgeCancelled:
@@ -535,7 +568,7 @@ public partial class Session : Node
 	bool Visible(int agent)
 	{
 		var a = _night.Agents[agent];
-		var p = _view.WorldToScreen(WorldView.FromQ8(a.X, a.Y));
+		var p = _view.ScreenOfAgent(a, 1f);
 		var r = GetViewport().GetVisibleRect();
 		return IsHost(agent) || r.Grow(-20).HasPoint(p);
 	}
@@ -586,12 +619,25 @@ public partial class Session : Node
 		var i = Math.Min(_footFrame / 2, frames.Count - 1);
 		var mark = WorldView.CellCentre(_def.Opening.AgentMark).Lerp(WorldView.CellCentre(_def.Opening.ShooterMark), 0.5f);
 		_view.ShowFootage(frames[i], mark, i * 2);
+		var sec = _night.FootageClock[i];
+		var blink = (_footFrame / 20) % 2 == 0 ? "●" : " ";
+		Vector2? tag = null;
+		if (_footHold > 0)
+			foreach (var a in frames[i])
+				if (a.Index == _night.ShooterIndex) tag = _view.ScreenOf(WorldView.Q8To3(a.X, a.Y, -0.2f));
+		_hud.Footage($"CAM RING-E   {blink} REC   {(22 * 60 + sec / 60) / 60 % 24:00}:{sec / 60 % 60:00}:{sec % 60:00}", tag, "▲ NO MESH SIGNATURE");
+		if (_footFrame / 2 == _night.FootageShotFrame && _footFrame % 2 == 0)
+		{
+			_sfx.Play("shot", -6);
+			_hud.Flash(0.7f);
+		}
 		if (_footFrame / 2 < frames.Count - 1) _footFrame++;
-		else if (++_footHold > 150) EndFootage();
+		else if (++_footHold > 200) EndFootage();
 	}
 
 	void EndFootage()
 	{
+		_hud.Footage(null);
 		_sfx.Hum(true);
 		_sfx.Play("card");
 		_view.SetReplay(false);

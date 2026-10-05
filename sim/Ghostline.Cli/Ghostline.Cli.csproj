@@ -7,6 +7,5 @@
   <ItemGroup>
     <ProjectReference Include="../Ghostline.Core/Ghostline.Core.csproj" />
     <ProjectReference Include="../Ghostline.Sim/Ghostline.Sim.csproj" />
-    <ProjectReference Include="../Ghostline.PixelGen/Ghostline.PixelGen.csproj" />
   </ItemGroup>
 </Project>
