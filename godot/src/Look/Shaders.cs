@@ -495,14 +495,14 @@ public static class Shaders
 		}
 		""";
 
-	/** Unlit overlay marks (cones, hop lines, rings) added after the post pass: flat fills, one-texel lines. */
+	/** Unlit overlay marks (cones, hop lines, rings) over the painted world: flat fills, one-texel lines, alpha-blended so they read on pale floors. */
 	static readonly string MarkCode = $$"""
 		shader_type spatial;
-		render_mode unshaded, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, blend_add;
+		render_mode unshaded, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled, blend_mix;
 		{{Common}}
 		void fragment() {
-			ALBEDO = COLOR.rgb * COLOR.a;
-			ALPHA = 1.0;
+			ALBEDO = pow(clamp(COLOR.rgb, 0.0, 1.0), vec3(2.2));
+			ALPHA = COLOR.a;
 		}
 		""";
 

@@ -43,7 +43,8 @@ public partial class Marks : MeshInstance3D
 		_rings.Clear();
 	}
 
-	public void Ring(Vector3 at, float radius) => _rings.Add((at, radius, 0));
+	/** A sound, as a ring on the floor: capped at six metres (a hint of how loud, not a map of who heard). */
+	public void Ring(Vector3 at, float radius) => _rings.Add((at, Math.Min(radius, 6f), 0));
 
 	/** The point a hop target is drawn at (world pixels on the sim plane). */
 	public static Vector2 TargetPos(Night n, HopTarget t) => t.Kind == HostKind.Camera
@@ -72,8 +73,8 @@ public partial class Marks : MeshInstance3D
 				var guard = a.Role == "security";
 				// Red means they're drawing on someone; a guard running down a noise stays amber.
 				var sus = a.Mode == Mode.Engage && a.Target >= 0 ? 1f : a.Mode == Mode.Engage ? 0.3f : a.Suspicion / 1000f;
-				var col = (guard ? new Color(1f, 0.55f, 0.1f) : new Color(1f, 0.92f, 0.55f)).Lerp(new Color(1f, 0.15f, 0.1f), Math.Min(1f, sus * 1.4f));
-				Cone(n, tris, lines, Pos(a, 0), a.Facing, range, half, col, 0.09f + Math.Min(sus, 0.5f) * 0.22f);
+				var col = (guard ? new Color(0.95f, 0.45f, 0.08f) : new Color(0.35f, 0.4f, 0.55f)).Lerp(new Color(0.95f, 0.1f, 0.08f), Math.Min(1f, sus * 1.4f));
+				Cone(n, tris, lines, Pos(a, 0), a.Facing, range, half, col, 0.5f + Math.Min(sus, 0.5f) * 0.6f);
 			}
 
 		// A guard about to fire: a red line from the gun to whoever it's on, blinking, then solid once the aim locks.
@@ -82,7 +83,7 @@ public partial class Marks : MeshInstance3D
 			if (a.Mode != Mode.Engage || a.Target < 0 || a.Target >= n.Agents.Count || a.AimTimer <= 0) continue;
 			var locked = a.AimTimer <= Night.AimLockTicks;
 			if (!locked && (int)(_t * 16) % 2 == 1) continue;
-			var red = new Color(1f, 0.1f, 0.08f) * 2f;
+			var red = new Color(1f, 0.08f, 0.06f);
 			var from = Pos(a, 1.35f);
 			var to = Pos(n.Agents[a.Target], 1.3f);
 			lines.Add((from, red));
@@ -95,7 +96,7 @@ public partial class Marks : MeshInstance3D
 		// Guns on the floor glint for whoever could pick one up.
 		if (n.Host is { Armed: false } && !n.Ghost.InBody)
 			foreach (var g in n.Guns)
-				Circle(lines, WorldView.Q8To3(g.X, g.Y, 0.05f), 0.32f + 0.06f * MathF.Sin(_t * 6f), new Color(1f, 0.75f, 0.3f), 12);
+				Circle(lines, WorldView.Q8To3(g.X, g.Y, 0.05f), 0.32f + 0.06f * MathF.Sin(_t * 6f), new Color(0.95f, 0.55f, 0.05f), 12);
 		if (n.Ghost.Kind == HostKind.Camera)
 		{
 			var cam = n.World.Cameras[n.Ghost.Index];
@@ -106,10 +107,10 @@ public partial class Marks : MeshInstance3D
 		{
 			var (at, radius, age) = _rings[i];
 			age += (float)delta;
-			if (age > 1.3f) { _rings.RemoveAt(i); continue; }
+			if (age > 0.8f) { _rings.RemoveAt(i); continue; }
 			_rings[i] = (at, radius, age);
-			var k = age / 1.3f;
-			Circle(lines, at + new Vector3(0, 0.05f, 0), radius * (0.2f + 0.8f * k), new Color(1f, 0.85f, 0.55f, MathF.Ceiling((1f - k) * 3f) / 3f), 40);
+			var k = age / 0.8f;
+			Circle(lines, at + new Vector3(0, 0.05f, 0), radius * (0.2f + 0.8f * k), new Color(0.95f, 0.6f, 0.15f, MathF.Ceiling((1f - k) * 3f) / 3f * 0.8f), 40);
 		}
 
 		for (var i = _beams.Count - 1; i >= 0; i--)
@@ -129,8 +130,8 @@ public partial class Marks : MeshInstance3D
 				var arc0 = MathF.Sin(MathF.PI * k0) * 0.5f;
 				var arc1 = MathF.Sin(MathF.PI * k1) * 0.5f;
 				var bright = 1f - Math.Clamp((head - k1) * 2f, 0f, 0.7f);
-				lines.Add((from.Lerp(to, k0) + new Vector3(0, arc0, 0), new Color(col * 2.5f, bright)));
-				lines.Add((from.Lerp(to, k1) + new Vector3(0, arc1, 0), new Color(col * 2.5f, bright)));
+				lines.Add((from.Lerp(to, k0) + new Vector3(0, arc0, 0), new Color(col, bright)));
+				lines.Add((from.Lerp(to, k1) + new Vector3(0, arc1, 0), new Color(col, bright)));
 			}
 			if (head < 1f) Node(tris, from.Lerp(to, head) + new Vector3(0, MathF.Sin(MathF.PI * head) * 0.5f, 0), 0.12f, col, 1f);
 		}
@@ -209,8 +210,8 @@ public partial class Marks : MeshInstance3D
 		}
 		// Two flat steps: a faint fill and a brighter edge one texel wide.
 		var e = eye + new Vector3(0, 0.04f, 0);
-		var fill = new Color(col, alpha * 0.15f);
-		var rim = new Color(col, Math.Min(0.8f, alpha * 3f));
+		var fill = new Color(col, alpha * 0.16f);
+		var rim = new Color(col, Math.Min(0.9f, alpha * 1.2f));
 		for (var i = 0; i < pts.Count - 1; i++)
 		{
 			tris.Add((e, fill));
@@ -237,7 +238,7 @@ public partial class Marks : MeshInstance3D
 	/** A mind in the mesh: a little glowing diamond. */
 	static void Node(List<(Vector3, Color)> tris, Vector3 p, float s, Color col, float a)
 	{
-		var c = new Color(col * 2.2f, a);
+		var c = new Color(col, a);
 		Vector3[] d = [new(0, s, 0), new(s, 0, 0), new(0, -s, 0), new(-s, 0, 0), new(0, 0, s), new(0, 0, -s)];
 		void T(Vector3 x, Vector3 y, Vector3 z) { tris.Add((p + x, c)); tris.Add((p + y, c)); tris.Add((p + z, c)); }
 		T(d[0], d[1], d[4]); T(d[0], d[4], d[3]); T(d[0], d[3], d[5]); T(d[0], d[5], d[1]);
