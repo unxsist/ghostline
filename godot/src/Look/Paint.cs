@@ -72,7 +72,7 @@ public static class Paint
 	public static Color RoleColour(string role) => role switch
 	{
 		"security" => new Color(0.88f, 0.16f, 0.14f),
-		"exec" => new Color(0.95f, 0.93f, 0.88f),
+		"exec" => new Color(0.93f, 0.95f, 1f),
 		"netops" => new Color(0.18f, 0.78f, 0.4f),
 		"caterer" => new Color(0.9f, 0.7f, 0.18f),
 		"janitor" => new Color(1f, 0.55f, 0.12f),

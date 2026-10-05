@@ -721,6 +721,7 @@ public partial class Session : Node
 					Shot(e);
 					break;
 				case EventKind.Strike:
+					_view.Act(e.A, "punch");
 					_sfx.Play("punch", -2, 0.9f + GD.Randf() * 0.2f);
 					if (IsHost(e.A) || (e.B >= 0 && IsHost(e.B))) _view.Shake(0.35f);
 					break;
@@ -824,6 +825,7 @@ public partial class Session : Node
 	{
 		var shooter = _night.Agents[e.A];
 		var killer = e.A == _night.ShooterIndex;
+		_view.Act(e.A, "shoot");
 		_sfx.Play(killer ? "shot" : "gunfire", killer ? 0 : -1, 0.95f + GD.Randf() * 0.1f);
 		_view.Noise(WorldView.FromQ8(shooter.X, shooter.Y), 14);
 		_view.MuzzleFlash(WorldView.At3(shooter, 0));

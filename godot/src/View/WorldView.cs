@@ -259,6 +259,9 @@ public partial class WorldView : Control
 				p.Show(PosOf(i), a.Facing, a.Pose, delta);
 				p.SetRim(n.Ghost.Kind == HostKind.Agent && n.Ghost.Index == i && !n.Ghost.InBody, n.Ghost.Struggle > 0);
 				p.SetArmed(a.Armed && a.Mode != Mode.Down);
+				// Guns come up when it counts: your armed host aims where you aim; a guard drawing on someone aims at them.
+				var you = n.Ghost.Kind == HostKind.Agent && n.Ghost.Index == i && !n.Ghost.InBody;
+				p.SetAiming(a.Armed && a.Mode != Mode.Down && (you || (a.Mode == Mode.Engage && a.Target >= 0)));
 			}
 		Guns(n);
 
