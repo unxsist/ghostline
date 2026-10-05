@@ -228,6 +228,24 @@ public class CombatTests
 	}
 
 	[Fact]
+	public void TheShooterIsOnTheBridgeAt2203()
+	{
+		var n = Night.Start(World.Value, new Meta());
+		var shooter = n.Agents[n.ShooterIndex];
+		while (n.Phase == Phase.Opening)
+		{
+			var events = n.Step([]);
+			if (events.Any(e => e.Kind == EventKind.Shot)) break;
+		}
+		Assert.Equal(World.Value.Opening.ShooterMark, shooter.Cell);
+		Assert.Equal(Phase.Night, n.Phase);
+		Assert.InRange(n.Tick, 13 * Night.TPS, 15 * Night.TPS); // a 14-second opening
+		// Short as it is, the shooter stands on the bridge for a good second before firing (two ticks a frame).
+		var onMark = n.Footage.Take(n.FootageShotFrame).Count(f => f.Any(a => a.Index == shooter.Index && new Cell(a.X >> 8, a.Y >> 8) == World.Value.Opening.ShooterMark));
+		Assert.True(onMark * 2 >= Night.TPS, $"on the bridge for only {onMark * 2} ticks");
+	}
+
+	[Fact]
 	public void AnUntouchedNightNeverComesToBlows()
 	{
 		foreach (var loop in new[] { 1, 2 })

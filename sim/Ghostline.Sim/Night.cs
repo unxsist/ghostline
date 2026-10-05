@@ -13,8 +13,8 @@ public sealed partial class Night
 {
 	public const int TPS = 30;
 	public const int ShotAt = 180;            // 22:03:00, in game seconds after 22:00
-	public const int ShooterAppears = 120;    // 22:02:00
-	public const int FootageFrom = 115, FootageTo = 205;
+	public const int ShooterAppears = 100;    // 22:01:40: up the ring at a run, on the bridge a breath before the shot
+	public const int FootageFrom = 95, FootageTo = 205;
 	public const int DawnAt = 7 * 3600;       // 05:00
 	/** Speeds in 1/256 cell per tick: residents walk and run; your hosts move at HostSpeed, or sneak. */
 	public const int WalkSpeed = 12, RunSpeed = 29, HostSpeed = 29, SneakSpeed = 12;
@@ -161,6 +161,7 @@ public sealed partial class Night
 			shooter.Mode = Mode.Scripted;
 			shooter.PlaceAt(World.Opening.ShooterSpawn);
 			WalkTo(shooter, World.Opening.ShooterMark);
+			shooter.Running = true; // a minute of game time is a few real seconds: they hurry up to the bridge
 		}
 		if (shooter.Mode == Mode.Scripted && shooter.PathAt >= shooter.Path.Count)
 			shooter.Facing = Dirs.Atan2Brads(body.Y - shooter.Y, body.X - shooter.X);
@@ -168,6 +169,7 @@ public sealed partial class Night
 
 		// 22:03. Every loop.
 		shooter.Facing = Dirs.Atan2Brads(body.Y - shooter.Y, body.X - shooter.X);
+		shooter.Running = false;
 		Emit(EventKind.Shot, shooter.Index, body.Index, x: body.X, y: body.Y);
 		Emit(EventKind.Noise, shooter.Index, 14);
 		body.Mode = Mode.Down;
