@@ -336,6 +336,10 @@ public sealed partial class Night
 		a.PathAt = 0;
 		a.Suspicion = 0;
 		a.Pose = Pose.Idle;
+		a.Running = false;
+		a.Target = -1;
+		a.AimTimer = 0;
+		a.HasSight = false;
 		Emit(EventKind.Possess, a.Index, (int)HostKind.Agent);
 		if (!quiet && Meta.First("host")) Emit(EventKind.AiLine, text: Meta.Say(World, "first_host"));
 	}

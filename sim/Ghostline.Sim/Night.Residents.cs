@@ -155,6 +155,9 @@ public sealed partial class Night
 				return;
 			case Mode.Possessed or Mode.Scripted:
 				return;
+			case Mode.Engage:
+				Engage(a);
+				return;
 			case Mode.Gone:
 				if (a.Kind == AgentKind.Resident) UpdateSchedule(a);
 				return;
@@ -269,7 +272,7 @@ public sealed partial class Night
 		{
 			if (!Passable(a, next))
 			{
-				WalkTo(a, a.Goal, quiet: a.Mode == Mode.Flee);
+				WalkTo(a, a.Goal, quiet: a.Mode is Mode.Engage or Mode.Flee);
 				if (a.Path.Count == 0) a.PathAt = 0;
 				return;
 			}

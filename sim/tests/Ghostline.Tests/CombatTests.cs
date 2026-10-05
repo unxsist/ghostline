@@ -118,4 +118,93 @@ public class CombatTests
 		Assert.Empty(n.Guns);
 		Assert.Contains(seen, e => e.Kind == EventKind.GunPickup && e.A == h.Index);
 	}
+
+	/** Agnes swings at the air (now she's fair game), standing in front of a contractor on the bridge. */
+	static (Night N, Agent Guard, Agent Agnes) Standoff()
+	{
+		var n = NightAt("22:30");
+		var agnes = n.Host!;
+		var guard = n.Agents[Resident("contractor_noor_haddad")];
+		n.DebugPlaceHost(new Cell(34, 17));
+		Put(guard, new Cell(30, 17), facing: 0);
+		n.Step([new Command(CommandKind.Face, 0), new Command(CommandKind.Attack)]);
+		Assert.True(agnes.Hostile(n.Tick));
+		return (n, guard, agnes);
+	}
+
+	[Fact]
+	public void AGuardTelegraphsThenShoots()
+	{
+		var (n, guard, agnes) = Standoff();
+		// Whoever fires first (another patrol may see her too) has had her in its sights for the whole telegraph.
+		var aiming = new int[n.Agents.Count];
+		var seen = new List<SimEvent>();
+		var shooter = -1;
+		for (var t = 0; t < 3 * Night.TPS && shooter < 0; t++)
+		{
+			var events = n.Step([]);
+			seen.AddRange(events);
+			foreach (var e in events)
+				if (e.Kind == EventKind.Shot && e.B == agnes.Index) shooter = e.A;
+			if (shooter >= 0) break;
+			Assert.NotEqual(Mode.Down, agnes.Mode);
+			foreach (var a in n.Agents) aiming[a.Index] = a.AimTimer > 0 && a.Target == agnes.Index ? aiming[a.Index] + 1 : 0;
+		}
+		Assert.True(shooter >= 0, "a guard should shoot her");
+		Assert.True(aiming[shooter] >= Night.AimTicks - 1, $"{n.Agents[shooter].Name} fired after {aiming[shooter]} ticks of aim");
+		Assert.True(n.Agents[shooter].Armed && n.Agents[shooter].Role == "security");
+		Assert.Contains(seen, e => e.Kind == EventKind.Engage && e.A == guard.Index && e.B == agnes.Index);
+		Assert.True(agnes.Dead);
+	}
+
+	[Fact]
+	public void AnArmedTrespasserGetsOneWarning()
+	{
+		// A gun in Agnes's hand, in the server room (not hers), with a contractor watching from the door.
+		var n = NightAt("22:30");
+		var agnes = n.Host!;
+		agnes.Armed = true;
+		var guard = n.Agents[Resident("contractor_yusuf_demir")];
+		n.DebugPlaceHost(new Cell(50, 14));
+		Put(guard, new Cell(47, 14), facing: 0);
+		n.DoorOpen[World.Value.Floor.DoorAt(new Cell(48, 14))] = 30 * Night.TPS;
+		var seen = new List<SimEvent>();
+		Assert.True(Run(n, n => guard.Mode == Mode.Engage, 4 * Night.TPS, seen));
+		Assert.Contains(seen, e => e.Kind == EventKind.Suspicious && e.A == guard.Index);
+		var warned = seen.FindIndex(e => e.Kind == EventKind.Suspicious && e.A == guard.Index);
+		var drawn = seen.FindIndex(e => e.Kind == EventKind.Engage && e.A == guard.Index);
+		Assert.True(drawn > warned);
+		Assert.True(agnes.Hostile(n.Tick));
+	}
+
+	[Fact]
+	public void GunshotsBringTheGuardsRunning()
+	{
+		var n = NightAt("22:30");
+		n.DebugTakeHost(Resident("contractor_mateus_brandt"));
+		var h = n.Host!;
+		n.DebugPlaceHost(new Cell(40, 17));
+		var events = n.Step([new Command(CommandKind.Face, 64), new Command(CommandKind.Attack)]).ToList();
+		Assert.Contains(events, e => e.Kind == EventKind.Shot && e.A == h.Index);
+		var hunters = n.Agents.Where(a => a.Mode == Mode.Engage).ToList();
+		Assert.NotEmpty(hunters);
+		Assert.All(hunters, a => Assert.True(a.Armed && a.Running));
+		Assert.All(n.Agents.Where(a => a.Kind == AgentKind.Resident && !a.Armed && a.Mode == Mode.Flee), a => Assert.True(a.Running));
+	}
+
+	[Fact]
+	public void AnUntouchedNightNeverComesToBlows()
+	{
+		foreach (var loop in new[] { 1, 2 })
+		{
+			var n = Night.Start(World.Value, new Meta { Loop = loop });
+			var bad = new List<SimEvent>();
+			while (n.Phase != Phase.Ended)
+				bad.AddRange(n.Step([]).Where(e => e.Kind is EventKind.Killed or EventKind.KnockedOut or EventKind.Engage or EventKind.Strike
+					|| (e.Kind == EventKind.Shot && n.Phase == Phase.Night && e.A != n.ShooterIndex)));
+			Assert.Equal(LoopEnd.Dawn, n.Ended);
+			Assert.Empty(bad);
+			Assert.DoesNotContain(n.Agents, a => a.Mode == Mode.Engage || (a.Mode == Mode.Down && a.Kind == AgentKind.Resident));
+		}
+	}
 }

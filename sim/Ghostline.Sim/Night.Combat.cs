@@ -4,9 +4,9 @@ namespace Ghostline.Sim;
 
 /**
  * Violence, kept short. Guns are hitscan and kill in one hit; bare hands knock people out. A gun
- * drops where its owner falls, and the host you're in picks it up by walking over it. Bullets fly
- * where sight goes: walls, exterior windows, shut locked doors and the elevator stop them; glass,
- * the atrium void, desks and plants don't.
+ * drops where its owner falls, and the host you're in picks it up by walking over it. Armed guards
+ * answer with a telegraphed shot (Engage). Bullets fly where sight goes: walls, exterior windows,
+ * shut locked doors and the elevator stop them; glass, the atrium void, desks and plants don't.
  */
 public sealed partial class Night
 {
@@ -18,11 +18,20 @@ public sealed partial class Night
 	public const int StrikeTicks = 12;         // ~0.4 s between strikes
 	public const int KnockoutTicks = 20 * TPS; // out cold, then dazed, then off to report it
 	public const int HostileTicks = 10 * TPS;  // how long an attacker stays fair game
+	public const int WarnTicks = 2 * TPS;      // a guard's warning before an armed trespasser is fair game
+	public const int AimTicks = 12;            // the telegraph before a guard's first shot (0.4 s)
+	public const int ReAimTicks = 8;           // and before each shot after it
+	public const int AimLockTicks = 4;         // the last ticks of a telegraph the aim stops following
+	public const int GuardFireGap = 21;        // ticks from one guard shot to the next (0.7 s)
+	public const int CalmTicks = 15 * TPS;     // a guard stands down after this long without the target
 	public const int PickupReach = 128;        // Q8 (0.5 m)
 	public const int ShotNoise = 16, StrikeNoise = 4;
 
 	/** Guns on the floor, in the order they fell. */
 	public List<DroppedGun> Guns { get; } = [];
+
+	/** Who has seen which dead body (observer, body), so a guard hunts each one once. */
+	readonly HashSet<(int, int)> _bodies = [];
 
 	/** Whether this agent is the one you're in. */
 	bool IsYou(Agent a) => Ghost.Kind == HostKind.Agent && Ghost.Index == a.Index && !Ghost.InBody;
@@ -44,7 +53,7 @@ public sealed partial class Night
 	{
 		var (victim, x, y) = Ray(s, s.Facing);
 		var you = IsYou(s);
-		s.Cooldown = FireTicks;
+		s.Cooldown = you ? FireTicks : GuardFireGap - ReAimTicks;
 		Emit(EventKind.Shot, s.Index, victim?.Index ?? -1, x: x, y: y);
 		Emit(EventKind.Noise, s.Index, ShotNoise);
 		if (you)
@@ -148,6 +157,9 @@ public sealed partial class Night
 		v.Running = v.Sneaking = false;
 		v.Path.Clear();
 		v.PathAt = 0;
+		v.Target = -1;
+		v.AimTimer = 0;
+		v.HasSight = false;
 		v.Watching = -1;
 		v.Suspicion = 0;
 		if (!v.Armed) return;
@@ -184,26 +196,129 @@ public sealed partial class Night
 	}
 
 	/**
-	 * A noise in earshot (the one direct line from an act into other minds): security comes to see
-	 * who did it, everyone else runs for the lifts.
+	 * A noise in earshot (the one direct line from an act into other minds): armed guards come
+	 * running to hunt it, everyone else runs for the lifts.
 	 */
 	void Hear(Agent src, int radius)
 	{
 		foreach (var a in Agents)
 		{
-			if (a == src || a.Kind != AgentKind.Resident || a.Mode is not (Mode.Schedule or Mode.Investigate) || a.Cell.ChebyshevTo(src.Cell) > radius) continue;
-			if (a.Role == "security")
+			if (a == src || a.Kind != AgentKind.Resident || a.Cell.ChebyshevTo(src.Cell) > radius) continue;
+			if (a.Armed && a.Mode is Mode.Schedule or Mode.Investigate or Mode.Engage)
 			{
-				a.Mode = Mode.Investigate;
-				a.Watching = src.Index;
-				a.Timer = 15 * TPS;
-				a.Suspicion = 1000;
+				if (a.Mode != Mode.Engage || a.Target < 0) Hunt(a, src.Cell);
 				continue;
 			}
+			if (a.Mode is not (Mode.Schedule or Mode.Investigate)) continue;
 			a.Mode = Mode.Flee;
 			a.Running = true;
 			WalkTo(a, World.Opening.AgentSpawn, quiet: true);
 			Bark(a, a.Def!.Barks.Alarm, 4 * TPS);
 		}
+	}
+
+	/** A guard goes to find whatever made a noise or lies dead: running, gun out, nobody in its sights yet. */
+	void Hunt(Agent a, Cell at)
+	{
+		var fresh = a.Mode != Mode.Engage;
+		a.Mode = Mode.Engage;
+		a.Target = -1;
+		a.AimTimer = 0;
+		a.HasSight = false;
+		a.Watching = -1;
+		a.LastSeen = at;
+		a.Calm = 0;
+		a.Running = true;
+		WalkTo(a, at, quiet: true);
+		if (fresh) Emit(EventKind.Engage, a.Index, -1);
+	}
+
+	/** A guard has someone hostile in its sights (Perceive decides that, from its own eyes). */
+	void Draw(Agent a, Agent target)
+	{
+		if (a.Mode == Mode.Engage && a.Target == target.Index) return;
+		a.Mode = Mode.Engage;
+		a.Target = target.Index;
+		a.AimTimer = 0;
+		a.HasSight = false;
+		a.Watching = -1;
+		a.Suspicion = 0;
+		a.LastSeen = target.Cell;
+		a.Calm = 0;
+		Emit(EventKind.Engage, a.Index, target.Index);
+		Emit(EventKind.Radio, a.Index, target.Index);
+		RaiseAlert(15);
+		Bark(a, a.Def!.Barks.Alarm, 4 * TPS);
+	}
+
+	/**
+	 * An engaged guard, every tick. Target in sight: stand, turn to it, telegraph (AimTimer), fire
+	 * if it's still there (the aim stops following for the last AimLockTicks, so a sprint sideways
+	 * can dodge). Lost it: run to where it was last seen, look around, stand down after CalmTicks.
+	 */
+	void Engage(Agent a)
+	{
+		if (!a.Armed)
+		{
+			a.Target = -1;
+			StartBlock(a);
+			return;
+		}
+		var t = a.Target >= 0 ? Agents[a.Target] : null;
+		if (t != null && (!Hittable(t) || !t.Hostile(Tick)))
+		{
+			a.Target = -1;
+			a.AimTimer = 0;
+			t = null;
+		}
+		if (t != null && Track(a, t))
+		{
+			a.Path.Clear();
+			a.PathAt = 0;
+			a.Running = false;
+			a.Pose = Pose.Idle;
+			a.Calm = 0;
+			if (!a.HasSight)
+			{
+				a.HasSight = true;
+				a.AimTimer = AimTicks;
+			}
+			if (a.AimTimer == 0)
+			{
+				a.Facing = Dirs.Atan2Brads(t.Y - a.Y, t.X - a.X);
+				if (a.Cooldown > 0) return;
+				a.AimTimer = ReAimTicks;
+			}
+			if (a.AimTimer > AimLockTicks) a.Facing = Dirs.Atan2Brads(t.Y - a.Y, t.X - a.X);
+			if (--a.AimTimer > 0) return;
+			// Never through someone who isn't fair game: hold, and aim again.
+			var (hit, _, _) = Ray(a, a.Facing);
+			if (hit != null && hit != t && !hit.Hostile(Tick))
+			{
+				a.AimTimer = ReAimTicks;
+				return;
+			}
+			Fire(a);
+			return;
+		}
+
+		a.AimTimer = 0;
+		if (a.HasSight)
+		{
+			a.HasSight = false;
+			a.Running = true;
+			WalkTo(a, a.LastSeen, quiet: true);
+		}
+		if (++a.Calm >= CalmTicks)
+		{
+			a.Target = -1;
+			a.Running = false;
+			StartBlock(a);
+			return;
+		}
+		if (a.PathAt < a.Path.Count) return;
+		a.Running = false;
+		a.Pose = Pose.Idle;
+		if (a.Calm % 20 == 0) a.Facing = (a.Facing + 64) & 255; // look around
 	}
 }

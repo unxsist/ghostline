@@ -276,6 +276,8 @@ public sealed partial class Night
 			h.Add(a.Suspicion);
 			h.Add(a.Armed ? 1 : 0);
 			h.Add(a.Dead ? 1 : 0);
+			h.Add(a.Target);
+			h.Add(a.AimTimer);
 		}
 		foreach (var g in Guns)
 		{

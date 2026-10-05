@@ -8,7 +8,7 @@ public enum AgentKind { Resident, Body, Shooter }
 public enum Pose { Idle, Walk, Use, Dazed, Down }
 
 /** What an agent is doing with its night. */
-public enum Mode { Schedule, Possessed, Dazed, Investigate, Report, Flee, Down, Gone, Scripted }
+public enum Mode { Schedule, Possessed, Dazed, Investigate, Report, Flee, Down, Gone, Scripted, Engage }
 
 public sealed class Agent
 {
@@ -55,10 +55,21 @@ public sealed class Agent
 	public int BarkCooldown;
 	public bool ReportedBody;
 
+	/** Whoever this agent has a gun on (Mode.Engage), or -1. */
+	public int Target = -1;
+	/** Ticks left of the telegraph before an engaged guard fires; > 0 means draw the aim line. */
+	public int AimTimer;
+	/** An engaged guard had its target in sight last tick. */
+	public bool HasSight;
 	/** Ticks until this agent can strike or fire again. */
 	public int Cooldown;
-	/** Hostile (attacked someone) until this tick. */
+	/** Hostile (attacked someone, or armed where they mustn't be) until this tick. */
 	public long HostileUntil;
+	/** Where an engaged guard last saw its target (or heard the shot), and how long it has been calm. */
+	public Cell LastSeen;
+	public int Calm;
+	/** When this guard warned an armed trespasser (-1: hasn't). */
+	public long WarnedAt = -1;
 
 	public Cell Cell => new(X >> 8, Y >> 8);
 	public bool Present => Mode is not Mode.Gone;
@@ -115,6 +126,8 @@ public enum EventKind
 	KnockedOut,
 	/** A = agent that picked up a gun, at X/Y. */
 	GunPickup,
+	/** A guard draws on someone: A = guard, B = target or -1 (hunting a noise or a body). */
+	Engage,
 }
 
 /** Why a loop ended. */
