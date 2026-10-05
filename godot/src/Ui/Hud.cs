@@ -30,6 +30,8 @@ public partial class Hud : CanvasLayer
 	Control _root = null!, _world = null!;
 	StatusPanel _status = null!;
 	PurgeBanner _purge = null!;
+	EjectBanner _eject = null!;
+	MarkerLayer _markers = null!;
 	HostPanel _host = null!;
 	AiFeed _ai = null!;
 	VBoxContainer _toasts = null!;
@@ -61,6 +63,8 @@ public partial class Hud : CanvasLayer
 		// Everything that belongs to the world view (hidden for cards, footage and the title).
 		_world = Full(new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
 		_root.AddChild(_world);
+		_markers = Full(new MarkerLayer());
+		_world.AddChild(_markers);
 		_bubbles = Full(new Control { MouseFilter = Control.MouseFilterEnum.Ignore });
 		_world.AddChild(_bubbles);
 
@@ -90,6 +94,11 @@ public partial class Hud : CanvasLayer
 		_purge.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
 		(_purge.OffsetLeft, _purge.OffsetRight, _purge.OffsetTop, _purge.OffsetBottom) = (-104, 104, 64, 92);
 		_world.AddChild(_purge);
+
+		_eject = new EjectBanner { Visible = false };
+		_eject.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
+		(_eject.OffsetLeft, _eject.OffsetRight, _eject.OffsetTop, _eject.OffsetBottom) = (-80, 80, 64, 94);
+		_world.AddChild(_eject);
 
 		_host = new HostPanel();
 		_host.SetAnchorsPreset(Control.LayoutPreset.BottomLeft);
@@ -201,6 +210,25 @@ public partial class Hud : CanvasLayer
 
 	public void Hint(string s) => _hint.Text = s;
 
+	/** Where the HUD points this frame (canvas coordinates, converted here). */
+	public void Markers(IEnumerable<HudMarker> marks)
+	{
+		var ui = new List<HudMarker>();
+		foreach (var m in marks) ui.Add(m with { At = CanvasToUi(m.At) });
+		_markers.Set(ui);
+	}
+
+	/** The key prompt by whatever you can use (null hides it). */
+	public void Prompt(Vector2? canvas, string key = "", string text = "") =>
+		_markers.Prompt(canvas is { } c ? CanvasToUi(c) : null, key, text);
+
+	/** The aim reticle at the mouse (null hides it). */
+	public void Reticle(Vector2? canvas, bool armed, float ready) =>
+		_markers.Reticle(canvas is { } c ? CanvasToUi(c) : null, armed, ready);
+
+	/** Your host is down: how much of the window to jump out is left (below 0 hides it). */
+	public void Ejected(float left) => _eject.Set(left);
+
 	/** The CCTV readout over the footage: camera, timestamp, and the tag on the shooter. */
 	public void Footage(string? text, Vector2? tagAt = null, string tag = "")
 	{
@@ -265,6 +293,9 @@ public partial class Hud : CanvasLayer
 		_ai.Clear();
 		foreach (var c in _toasts.GetChildren()) c.QueueFree();
 		_comms.Clear();
+		_markers.Set([]);
+		_markers.Prompt(null);
+		_eject.Set(-1);
 	}
 
 	public void SetWorldUiVisible(bool on) => _world.Visible = on;
