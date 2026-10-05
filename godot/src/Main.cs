@@ -16,6 +16,7 @@ namespace Ghostline;
  *   --tour <dir>          for look-dev: visit the key spots and save one shot of each into dir
  *   --shots f1,f2,...     with --shot x.png: save x_f1.png, x_f2.png... at those frames, then quit
  *   --render-audio <dir>  write every sound and stem as WAV and quit; --music-debug prints the score's state
+ *   --autoplay clean|loud play the demo by itself through the player's input (for checks and recordings)
  */
 public partial class Main : Node
 {
@@ -44,7 +45,8 @@ public partial class Main : Node
 	public override void _Ready()
 	{
 		// A window that suits the screen it opens on (Retina screens count real pixels).
-		if (!Args.ContainsKey("shot") && !Args.ContainsKey("tour") && DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed)
+		var capturing = Args.ContainsKey("shot") || Args.ContainsKey("tour") || Engine.GetWriteMoviePath() != "";
+		if (!capturing && DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed)
 		{
 			var usable = DisplayServer.ScreenGetUsableRect();
 			var h = (int)(usable.Size.Y * 0.85f);
