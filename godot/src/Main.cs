@@ -14,6 +14,7 @@ namespace Ghostline;
  *   --host <id>           step into this resident (testing)
  *   --keys <script>       for captures: "f:action[:hold],..." presses an input action at frame f
  *   --tour <dir>          for look-dev: visit the key spots and save one shot of each into dir
+ *   --lineup <dir>        for look-dev: one of each role on a plain floor, every state, saved 1:1 into dir
  *   --shots f1,f2,...     with --shot x.png: save x_f1.png, x_f2.png... at those frames, then quit
  *   --render-audio <dir>  write every sound and stem as WAV and quit; --music-debug prints the score's state
  *   --autoplay clean|loud play the demo by itself through the player's input (for checks and recordings)
@@ -45,7 +46,7 @@ public partial class Main : Node
 	public override void _Ready()
 	{
 		// A window that suits the screen it opens on (Retina screens count real pixels).
-		var capturing = Args.ContainsKey("shot") || Args.ContainsKey("tour") || Engine.GetWriteMoviePath() != "";
+		var capturing = Args.ContainsKey("shot") || Args.ContainsKey("tour") || Args.ContainsKey("lineup") || Engine.GetWriteMoviePath() != "";
 		if (!capturing && DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed)
 		{
 			var usable = DisplayServer.ScreenGetUsableRect();
@@ -53,6 +54,11 @@ public partial class Main : Node
 			var w = System.Math.Min((int)(h * 16f / 9f), (int)(usable.Size.X * 0.92f));
 			DisplayServer.WindowSetSize(new Vector2I(w, h));
 			DisplayServer.WindowSetPosition(usable.Position + (usable.Size - new Vector2I(w, h)) / 2);
+		}
+		if (Args.TryGetValue("lineup", out var lineup))
+		{
+			AddChild(new Look.Lineup(lineup));
+			return;
 		}
 		AddChild(new Game.Session { Name = "Session" });
 		if (Args.ContainsKey("shot") || Args.ContainsKey("tour")) AddChild(new Capture());

@@ -309,8 +309,10 @@ public static class Paint
 
 	/**
 	 * People: flat colour in three tones from a fixed key light up and to the camera's left; clothes
-	 * re-dyed in the role's colour (their own light and dark kept as shades of it), skin and hair as
-	 * they are; the room's painted light where they stand.
+	 * re-dyed in the role's colour, skin and hair as they are; the room's painted light where they
+	 * stand. A garment's own value picks its shade of the role: near-black is the role's deep shade
+	 * (trousers, belts), mid grey the colour itself (the uniform), near-white a light tint (shirts,
+	 * collars), so a figure keeps its light top and dark legs after the dye.
 	 */
 	static readonly string PersonCode = $$"""
 		shader_type spatial;
@@ -319,6 +321,7 @@ public static class Paint
 		uniform vec3 role : source_color = vec3(0.3, 0.5, 0.9);
 		uniform float dye = 0.0;
 		uniform float emit = 0.0;
+		uniform bool has_map = false;
 		varying vec3 wnrm;
 		varying vec3 feet;
 		void vertex() {
@@ -329,14 +332,17 @@ public static class Paint
 			vec3 c = COLOR.rgb;
 			if (dye > 0.0) {
 				float l = dot(c, vec3(0.3, 0.55, 0.15));
-				c = mix(c, role * (0.45 + l * 1.1), dye);
+				vec3 deep = mix(role * 0.3, vec3(0.05, 0.04, 0.1), 0.3);
+				vec3 tint = mix(role, vec3(1.0), 0.55);
+				vec3 d = l < 0.5 ? mix(deep, role, clamp((l - 0.08) / 0.42, 0.0, 1.0)) : mix(role, tint, clamp((l - 0.5) / 0.4, 0.0, 1.0));
+				c = mix(c, d, dye);
 			}
 			if (emit > 0.0) { ALBEDO = lin(c) * emit; }
 			else {
 				vec3 key = normalize(vec3(-0.35, 0.8, 0.5));
 				float k = dot(wnrm, key);
 				float tone = k > 0.35 ? 1.0 : k > -0.15 ? 0.8 : 0.62;
-				ALBEDO = lin(c) * tone * painted(feet, vec3(0.0));
+				ALBEDO = lin(c) * tone * (has_map ? painted(feet, vec3(0.0)) : vec3(1.0));
 			}
 		}
 		""";
@@ -449,6 +455,8 @@ public static class Paint
 		m.SetShaderParameter("role", role);
 		m.SetShaderParameter("dye", dye);
 		m.SetShaderParameter("emit", emit);
+		// Without a baked map (the look-dev lineup), people stand in plain light.
+		m.SetShaderParameter("has_map", _map != null);
 		return m;
 	}
 
