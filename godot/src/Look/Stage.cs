@@ -15,6 +15,8 @@ public partial class Stage : Node3D
 {
 	public const float WallH = 2.4f;
 	public const float FloorDrop = 4.2f;
+	/** The render layer for everything below our floor (the moon doesn't light it). */
+	const uint Below = 2;
 
 	WorldDef _def = null!;
 	readonly List<ShaderMaterial> _cutaway = [];
@@ -61,9 +63,9 @@ public partial class Stage : Node3D
 		return m;
 	}
 
-	MeshInstance3D Add(MeshBuilder b, Func<string, Material>? mat = null, GeometryInstance3D.ShadowCastingSetting shadows = GeometryInstance3D.ShadowCastingSetting.On)
+	MeshInstance3D Add(MeshBuilder b, Func<string, Material>? mat = null, GeometryInstance3D.ShadowCastingSetting shadows = GeometryInstance3D.ShadowCastingSetting.On, uint layers = 1)
 	{
-		var mi = new MeshInstance3D { Mesh = b.Commit(mat ?? (k => Mat(k))), CastShadow = shadows };
+		var mi = new MeshInstance3D { Mesh = b.Commit(mat ?? (k => Mat(k))), CastShadow = shadows, Layers = layers };
 		AddChild(mi);
 		return mi;
 	}
@@ -336,16 +338,16 @@ public partial class Stage : Node3D
 				glow.Box("emit", new(x0, top + 0.01f, bz + 0.7f), new(x1, top + 0.03f, bz + 0.9f), new Color(0.3f, 0.85f, 1f));
 			}
 		}
-		Add(slabs, null, GeometryInstance3D.ShadowCastingSetting.Off);
-		Add(glow, k => Shaders.Emit(2.4f), GeometryInstance3D.ShadowCastingSetting.Off);
-		Add(glass, k => Mat(k), GeometryInstance3D.ShadowCastingSetting.Off);
+		Add(slabs, null, GeometryInstance3D.ShadowCastingSetting.Off, Below);
+		Add(glow, k => Shaders.Emit(2.4f), GeometryInstance3D.ShadowCastingSetting.Off, Below);
+		Add(glass, k => Mat(k), GeometryInstance3D.ShadowCastingSetting.Off, Below);
 
 		var depths = new MeshInstance3D
 		{
 			Mesh = new PlaneMesh { Size = new Vector2(x1 - x0 + 8, z1 - z0 + 8) },
 			MaterialOverride = Shaders.Depths(),
 			Position = new Vector3((x0 + x1) / 2f, -23 * FloorDrop, (z0 + z1) / 2f),
-			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = Below,
 		};
 		AddChild(depths);
 
@@ -495,10 +497,12 @@ public partial class Stage : Node3D
 			(new Vector3(-1, -50, f.H / 2f), new Vector3(2, 100, f.H + 4)), (new Vector3(f.W + 1, -50, f.H / 2f), new Vector3(2, 100, f.H + 4)),
 		})
 			AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = pos, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
+		// The moon: shadows over what's on screen (the camera sits 20 m back), and nothing below our floor.
 		_moon = new DirectionalLight3D
 		{
 			LightColor = new Color(0.45f, 0.58f, 1f), LightEnergy = 0.9f, ShadowEnabled = true, LightVolumetricFogEnergy = 2.5f, LightSpecular = 0.3f,
-			DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 80, ShadowBlur = 1.2f,
+			DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 30, DirectionalShadowFadeStart = 1f,
+			ShadowBlur = 1.2f, LightCullMask = ~Below,
 		};
 		_moon.LookAtFromPosition(Vector3.Zero, new Vector3(0.3f, -0.42f, 1f), Vector3.Up);
 		AddChild(_moon);
@@ -537,7 +541,7 @@ public partial class Stage : Node3D
 		AddChild(new MeshInstance3D
 		{
 			Mesh = new PlaneMesh { Size = new Vector2(600, 600) }, MaterialOverride = _city,
-			Position = new Vector3(fl.W / 2f, -140, fl.H / 2f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			Position = new Vector3(fl.W / 2f, -140, fl.H / 2f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = Below,
 		});
 		// The tower's outer skin just below us, so the floor reads as a slab hung over the drop.
 		var skin = new MeshBuilder();
@@ -551,7 +555,7 @@ public partial class Stage : Node3D
 			skin.Box("emit", new(x, -4.2f, fl.H + 0.3f), new(x + 1.2f, -3.2f, fl.H + 0.32f), new Color(1f, 0.7f, 0.4f) * (x % 3 == 0 ? 1 : 0.3f));
 			skin.Box("emit", new(fl.W + 0.3f, -4.2f, x % fl.H), new(fl.W + 0.32f, -3.2f, x % fl.H + 1.2f), new Color(0.5f, 0.8f, 1f) * (x % 5 == 0 ? 1 : 0.25f));
 		}
-		Add(skin, k => k == "emit" ? Shaders.Emit(1.5f) : Mat(k), GeometryInstance3D.ShadowCastingSetting.Off);
+		Add(skin, k => k == "emit" ? Shaders.Emit(1.5f) : Mat(k), GeometryInstance3D.ShadowCastingSetting.Off, Below);
 		// Rain, falling past the walls on every side.
 		var rainMat = Shaders.Dust();
 		foreach (var (pos, ext) in new[]

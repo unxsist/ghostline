@@ -1,5 +1,6 @@
 ; GHOSTLINE: a top-down pixel-art immersive sim about possession in a time-looped arcology.
-; The world renders into a 640x360 pixel viewport (World view); the UI renders crisp above it.
+; The world renders into a ~360-row pixel viewport (WorldView), shown at a whole-number scale in real
+; screen pixels; the UI renders crisp above it at its own whole-number scale.
 config_version=5
 
 [application]
@@ -30,7 +31,14 @@ project/assembly_name="Ghostline"
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 textures/canvas_textures/default_texture_filter=0
-2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_transforms_to_pixel=false
 2d/snap/snap_2d_vertices_to_pixel=true
 environment/defaults/default_clear_color=Color(0.03, 0.04, 0.06, 1)
 textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+
+texel_origin={
+"type": "vec2",
+"value": Vector2(0, 0)
+}

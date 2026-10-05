@@ -103,14 +103,18 @@ public static class Shaders
 		}
 		""";
 
-	/** Floors: pixel-snapped procedural stone, carpet, tile, concrete and grating; polished stone reflects. */
+	/**
+	 * Floors: procedural stone, carpet, tile, concrete and grating, sampled once per screen texel
+	 * (`px_per_m`: 32 across, 32 x sin(pitch) deep, so floor texels and screen texels are the same
+	 * squares). Polished stone reflects.
+	 */
 	static readonly string FloorCode = $$"""
 		shader_type spatial;
 		{{Common}}
 		uniform int kind = 0;
 		uniform vec3 base : source_color = vec3(0.04, 0.045, 0.06);
 		uniform vec3 accent : source_color = vec3(0.6, 0.45, 0.2);
-		uniform float px_per_m = 30.0;
+		uniform vec2 px_per_m = vec2(32.0, 26.2128);
 		varying vec3 wpos;
 		void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 		void fragment() {
@@ -452,6 +456,7 @@ public static class Shaders
 		m.SetShaderParameter("kind", kind);
 		m.SetShaderParameter("base", @base);
 		m.SetShaderParameter("accent", accent);
+		m.SetShaderParameter("px_per_m", new Vector2(32f, 32f * Mathf.Sin(Mathf.DegToRad(55f))));
 		return m;
 	}
 
