@@ -18,6 +18,13 @@ namespace Ghostline;
  */
 public partial class Main : Node
 {
+	public override void _UnhandledInput(InputEvent e)
+	{
+		// F11 or Alt+Enter: fullscreen and back.
+		if (e is InputEventKey { Pressed: true, Echo: false } k && (k.PhysicalKeycode == Key.F11 || (k.PhysicalKeycode == Key.Enter && k.AltPressed)))
+			DisplayServer.WindowSetMode(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Fullscreen ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Fullscreen);
+	}
+
 	public static Dictionary<string, string> Args { get; } = ParseArgs();
 
 	static Dictionary<string, string> ParseArgs()
@@ -35,6 +42,15 @@ public partial class Main : Node
 
 	public override void _Ready()
 	{
+		// A window that suits the screen it opens on (Retina screens count real pixels).
+		if (!Args.ContainsKey("shot") && !Args.ContainsKey("tour") && DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed)
+		{
+			var usable = DisplayServer.ScreenGetUsableRect();
+			var h = (int)(usable.Size.Y * 0.85f);
+			var w = System.Math.Min((int)(h * 16f / 9f), (int)(usable.Size.X * 0.92f));
+			DisplayServer.WindowSetSize(new Vector2I(w, h));
+			DisplayServer.WindowSetPosition(usable.Position + (usable.Size - new Vector2I(w, h)) / 2);
+		}
 		AddChild(new Game.Session { Name = "Session" });
 		if (Args.ContainsKey("shot") || Args.ContainsKey("tour")) AddChild(new Capture());
 	}
