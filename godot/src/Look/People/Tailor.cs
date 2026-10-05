@@ -253,7 +253,7 @@ public sealed class Tailor
 		}
 		Lanyard();
 		var up = _l.Outfit % 2 == 1;
-		Head(bare: !up && _l.Hair == 3);
+		Head(bare: !up && _l.Hair == 3, ears: !up);
 		if (!up) Hair(_l.Hair);
 		if (up) Hood(Mid, Deep, deep: false);
 		else HoodDown(Mid);
@@ -329,7 +329,7 @@ public sealed class Tailor
 		Hands(Black, glove: true);
 		Strip("trim", White, [(1.3f, -0.004f, 0.004f), (1.42f, -0.042f, 0.042f), (1.45f, -0.046f, 0.046f)], 0.004f);
 		Lapels(G(0.7f), 1.28f);
-		Head(face: false);
+		Head(face: false, ears: false, skin: Black); // a balaclava under the hood
 		Hood(Mid, Deep, deep: true);
 		Mask();
 	}
@@ -518,14 +518,14 @@ public sealed class Tailor
 	 * The head: a rounded eight-sided loft, ears standing proud, and a face drawn for a few pixels:
 	 * two dark eyes two pixels tall, brows a pixel above them, a nose whose underside shades, a mouth.
 	 */
-	void Head(bool face = true, bool eyes = true, bool bare = false)
+	void Head(bool face = true, bool eyes = true, bool bare = false, bool ears = true, Color? skin = null)
 	{
 		_m.Binder = _ => Body.Rigid(Bone.Head);
 		var rings = new Ring[bare ? HeadRings.Length : HeadRings.Length - 1];
-		for (var i = 0; i < rings.Length; i++) rings[i] = HeadRings[i] with { Col = _skin };
+		for (var i = 0; i < rings.Length; i++) rings[i] = HeadRings[i] with { Col = skin ?? _skin };
 		_m.Loft("skin", rings, 8, capTop: true);
 		var ear = _skin.Darkened(0.1f);
-		foreach (var s in new[] { 1f, -1f })
+		foreach (var s in ears ? new[] { 1f, -1f } : [])
 		{
 			var x0 = s * 0.094f;
 			var x1 = s * 0.118f;
@@ -806,7 +806,8 @@ public sealed class Tailor
 		var gold = Gold;
 		Ring[] r =
 		[
-			new(new(0, 1.535f, 0.006f), 0.09f, 0.112f, White),
+			new(new(0, 1.505f, 0.03f), 0.07f, 0.09f, White),
+			new(new(0, 1.545f, 0.008f), 0.094f, 0.116f, White),
 			new(new(0, 1.6f, 0.002f), 0.108f, 0.128f, White),
 			new(new(0, 1.68f, -0.004f), 0.11f, 0.13f, White),
 			new(new(0, 1.75f, -0.012f), 0.1f, 0.12f, White),
@@ -815,14 +816,14 @@ public sealed class Tailor
 		foreach (var s in new[] { 1f, -1f })
 		{
 			// The eyes: dark slants, wider at the outside.
-			var c = BodyMesh.At(r[1] with { C = r[1].C + new Vector3(0, 0.05f, 0) }, s * 0.4f);
+			var c = BodyMesh.At(r[2] with { C = r[2].C + new Vector3(0, 0.05f, 0) }, s * 0.4f);
 			var n = new Vector3(MathF.Sin(s * 0.4f), 0, MathF.Cos(s * 0.4f));
 			var t = new Vector3(n.Z, 0, -n.X) * s;
 			c += n * 0.006f;
 			_m.Poly("pale", Ink, n, c - t * 0.03f, c + t * 0.03f + new Vector3(0, 0.012f, 0), c + t * 0.03f + new Vector3(0, 0.03f, 0), c - t * 0.026f + new Vector3(0, 0.016f, 0));
-			// The gold brow: from the beak's root up and out to the temple.
-			var a = BodyMesh.At(r[2], s * 0.08f) + new Vector3(0, 0.004f, 0.006f);
-			var b = BodyMesh.At(r[3], s * 0.75f) + new Vector3(0, 0.03f, 0.004f);
+			// The gold brow: from the beak's root up and out toward the temple, inside the hood's opening.
+			var a = BodyMesh.At(r[3], s * 0.08f) + new Vector3(0, 0.004f, 0.006f);
+			var b = BodyMesh.At(r[4], s * 0.5f) + new Vector3(0, -0.01f, 0.004f);
 			var up = new Vector3(0, 0.02f, 0);
 			_m.Poly("pale", gold, new Vector3(s * 0.3f, 0.3f, 1), a, b, b + up, a + up * 0.8f);
 		}
