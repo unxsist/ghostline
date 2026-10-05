@@ -35,6 +35,8 @@ public partial class Session : Node
 	int _footHold;
 	bool _shotSeen;
 	Vector3 _eyes3;
+	readonly HashSet<string> _tips = [];
+	string _objective = "";
 
 	public override void _Ready()
 	{
@@ -118,6 +120,10 @@ public partial class Session : Node
 	{
 		_view.FocusOverride = null;
 		_view.Zoom(1f);
+		Objective(_meta.FootageFound
+			? "Find the dark guest. They went up to the gala."
+			: "Find out who shot you. Security keeps tonight's camera archive (east corridor).");
+		if (_night.Host is { } host) Tip("host", $"You're inside {host.Name}. Walk them with WASD. Tab reads their mind.");
 		var body = _night.Agents[_night.BodyIndex];
 		_view.MeshPulse(1.6f);
 		_view.Glitch(1.2f);
@@ -339,8 +345,23 @@ public partial class Session : Node
 		new Menu.Entry("Quit", () => "Your body stays where it fell.", Hud.Red, () => GetTree().Quit()),
 	], foot: "Esc / B to resume");
 
+	/** The standing goal, shown at the top once the opening is over. */
+	void Objective(string text)
+	{
+		_objective = text;
+		_hud.Comms($"▸ {text}");
+	}
+
+	/** A one-time nudge, the first time something matters. */
+	void Tip(string key, string text, double delay = 0.6)
+	{
+		if (!_tips.Add(key)) return;
+		GetTree().CreateTimer(delay).Timeout += () => _hud.Toast(text, Hud.Dim);
+	}
+
 	void OpenMind()
 	{
+		Tip("mind", "What you read stays with you, loop after loop: codes, secrets, the way in. C opens your case board.", 1.2);
 		if (_night.Host is not { Def: { } d } h || _night.Ghost.InBody)
 		{
 			_hud.Toast(_night.Ghost.InBody ? "Your own mind. You know what's in it." : "Cameras don't think. Hop into a person.", Hud.Dim);
@@ -522,6 +543,7 @@ public partial class Session : Node
 						_sfx.Play(e.B == (int)HostKind.Camera ? "land" : "hop");
 						_view.Glitch(0.8f);
 						_view.Overlay.Beam(_eyes3, EyesNow(), new Color(0.35f, 1f, 1f), 0.35f);
+						Tip("hop", "Every hop leaves a TRACE. With the floor on ALERT and your trace high, the mesh purges you and the night starts over.", 1.5);
 					}
 					break;
 				case EventKind.DoorOpen when e.B >= 0 && Visible(e.B):
@@ -555,6 +577,10 @@ public partial class Session : Node
 					var f = _def.Fact(e.Text);
 					if (f != null) _hud.Toast($"CASE BOARD + {f.Text}", Hud.Cyan);
 					_sfx.Play("fact");
+					var unlock = f?.Unlocks ?? "";
+					if (unlock.StartsWith("code:")) Tip("code", "You know a door code now. Any host can use it: walk them to that door.", 1.5);
+					else if (unlock == "camnet") Tip("camnet", "You're in the camera network. M jumps into any camera; from a camera you can hop to anyone it sees.", 1.5);
+					else if (unlock.StartsWith("leverage:")) Tip("leverage", "A secret is leverage: strong wills stop fighting you when you know what they're hiding.", 1.5);
 					break;
 				case EventKind.Lockout:
 					_hud.Toast($"LOCKED OUT: {_night.Agents[e.A].Name} is too strong-willed. Find leverage.", Hud.Red);
@@ -707,6 +733,7 @@ public partial class Session : Node
 	void EndFootage()
 	{
 		_hud.Footage(null);
+		Objective("Find the dark guest. They went up to the gala.");
 		_sfx.Hum(true);
 		_sfx.Play("card");
 		_view.SetReplay(false);
