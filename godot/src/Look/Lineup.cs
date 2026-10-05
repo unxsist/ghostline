@@ -32,19 +32,39 @@ public partial class Lineup : Node
 	/** Rows, top to bottom: facing the camera, three-quarters each way, side on, and away (brads, 0 east, 64 north). */
 	static readonly int[] Facings = [224, 192, 0, 32, 96];
 
-	/** A frame to save: its name, the pose, ground speed, seconds to run before it, and what to do at the start. */
-	readonly record struct Shot(string Name, Pose Pose, float Speed, float Time, Action<Person3D>? Setup = null);
+	/**
+	 * A frame to save: its name, the pose and ground speed, and how many seconds into it. Everyone
+	 * stands for a moment first (after `Pre`), then `Setup` runs and the pose plays, facing turned by
+	 * `Turn` brads.
+	 */
+	readonly record struct Shot(string Name, Pose Pose, float Speed, float Time, Action<Person3D>? Pre = null, Action<Person3D>? Setup = null, int Turn = 0, int Heading = 0);
 
 	static List<Shot> Shots()
 	{
+		Action<Person3D> armed = p => p.SetArmed(true), aim = p => { p.SetArmed(true); p.SetAiming(true); };
 		var s = new List<Shot> { new("idle", Pose.Idle, 0, 1.2f) };
-		for (var i = 0; i < 8; i++) s.Add(new($"walk{i}", Pose.Walk, 1.41f, 1.2f + i * 0.125f));
-		for (var i = 0; i < 8; i++) s.Add(new($"run{i}", Pose.Walk, 3.4f, 1.2f + i * 0.08f));
-		for (var i = 0; i < 5; i++) s.Add(new($"fall{i}", Pose.Down, 0, 0.1f + i * 0.12f));
+		for (var i = 0; i < 8; i++) s.Add(new($"walk{i}", Pose.Walk, 1.41f, 1.2f + i * 0.116f));
+		for (var i = 0; i < 8; i++) s.Add(new($"run{i}", Pose.Walk, 3.4f, 1.2f + i * 0.083f));
+		for (var i = 0; i < 6; i++) s.Add(new($"fall{i}", Pose.Down, 0, 0.06f + i * 0.1f));
 		s.Add(new("down", Pose.Down, 0, 2f));
 		s.Add(new("dazed", Pose.Dazed, 0, 1.2f));
 		s.Add(new("use", Pose.Use, 0, 1.2f));
-		s.Add(new("armed", Pose.Idle, 0, 1.2f, p => p.SetArmed(true)));
+		s.Add(new("armed", Pose.Idle, 0, 1.2f, armed));
+		s.Add(new("aim", Pose.Idle, 0, 1.2f, aim));
+		for (var i = 0; i < 4; i++) s.Add(new($"armedwalk{i}", Pose.Walk, 1.41f, 1.2f + i * 0.23f, armed));
+		for (var i = 0; i < 4; i++) s.Add(new($"aimwalk{i}", Pose.Walk, 1.41f, 1.2f + i * 0.23f, aim));
+		foreach (var (i, t) in new[] { (0, 0.03f), (1, 0.07f), (2, 0.1f), (3, 0.14f), (4, 0.2f), (5, 0.27f) })
+			s.Add(new($"punch{i}", Pose.Idle, 0, t, Setup: p => p.Act("punch")));
+		foreach (var (i, t) in new[] { (0, 0.05f), (1, 0.08f), (2, 0.12f), (3, 0.2f) })
+			s.Add(new($"hook{i}", Pose.Idle, 0, t, Setup: p => { p.Act("punch"); p.Act("punch"); }));
+		foreach (var (i, t) in new[] { (0, 0.008f), (1, 0.03f), (2, 0.08f), (3, 0.16f) })
+			s.Add(new($"shoot{i}", Pose.Idle, 0, t, aim, p => p.Act("shoot")));
+		foreach (var (i, t) in new[] { (0, 0.03f), (1, 0.07f), (2, 0.14f), (3, 0.26f) })
+			s.Add(new($"hit{i}", Pose.Idle, 0, t, Setup: p => p.Act("hit")));
+		for (var i = 0; i < 6; i++) s.Add(new($"turn{i}", Pose.Idle, 0, 0.08f + i * 0.1f, Turn: 96));
+		// Aiming one way and moving another (your host, mouse-aimed): sideways, and backing off.
+		for (var i = 0; i < 4; i++) s.Add(new($"strafe{i}", Pose.Walk, 3.4f, 1.2f + i * 0.06f, aim, Heading: 64));
+		for (var i = 0; i < 4; i++) s.Add(new($"back{i}", Pose.Walk, 1.41f, 1.2f + i * 0.2f, aim, Heading: 128));
 		return s;
 	}
 
@@ -145,15 +165,15 @@ public partial class Lineup : Node
 		var steps = (int)MathF.Round(s.Time / Dt);
 		foreach (var (p, at, facing) in _people)
 		{
-			var ang = facing / 256f * Mathf.Tau;
+			var ang = (facing + s.Heading) / 256f * Mathf.Tau;
 			var dir = new Vector3(MathF.Cos(ang), 0, -MathF.Sin(ang));
 			// Walkers come in from behind their slot so they arrive on it at the shot's moment.
 			var from = at - dir * s.Speed * steps * Dt;
-			// Down and the acts start from standing, so the fall (or the act) plays.
-			var lead = s.Pose == Pose.Down ? 0.5f : 0;
-			for (var k = 0; k < (int)(lead / Dt); k++) p.Show(from, facing, Pose.Idle, Dt);
+			// Everyone stands a moment first, so a fall, an act or a turn starts from standing.
+			s.Pre?.Invoke(p);
+			for (var k = 0; k < 36; k++) p.Show(from, facing, Pose.Idle, Dt);
 			s.Setup?.Invoke(p);
-			for (var k = 1; k <= steps; k++) p.Show(from + dir * s.Speed * k * Dt, facing, s.Pose, Dt);
+			for (var k = 1; k <= steps; k++) p.Show(from + dir * s.Speed * k * Dt, (facing + s.Turn) & 255, s.Pose, Dt);
 		}
 	}
 
