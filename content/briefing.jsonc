@@ -5,8 +5,12 @@
   "agent": { "name": "Ellis Harrow", "codename": "VIGIL" },
   "handler": { "name": "Constance Lusk" },
 
-  // Shown line by line over the comms while the lift climbs to Floor 99 (22:00).
+  // Over the comms as Harrow steps out on Floor 99 (22:00). The opening is short: only the first
+  // three lines play; the whole briefing is in the pause menu.
   "briefing": [
+    "Evening, Ellis. Floor ninety-nine. You're Fire and Egress tonight. Nobody stops a fire inspector.",
+    "Target is OREAD, the house mind. Server room, east side. Spike goes in the core rack. Then you walk.",
+    "There's a gala upstairs. Masks, money, birds. Don't make it our problem.",
     "Evening, Ellis. Ninety-nine floors. Try not to count them out loud. You do that.",
     "Cover is Fire and Egress. Nobody stops a fire inspector. Nobody wants to talk to one, either.",
     "Target is OREAD, the Lantern's house mind. Three years reading everyone's mail. At five tonight they take its leash off.",
