@@ -126,12 +126,14 @@ public enum EventKind
 	KnockedOut,
 	/** A = agent that picked up a gun, at X/Y. */
 	GunPickup,
+	/** The host you were in went down with you inside: A = the body. The ejection window starts. */
+	HostKilled,
 	/** A guard draws on someone: A = guard, B = target or -1 (hunting a noise or a body). */
 	Engage,
 }
 
 /** Why a loop ended. */
-public enum LoopEnd { Dawn, Purged, Footage }
+public enum LoopEnd { Dawn, Purged, Footage, Killed }
 
 /**
  * Something the view should show or play. A/B are agent/camera/terminal indices by kind. X/Y is a
@@ -160,4 +162,9 @@ public sealed class Ghost
 	public int HopCooldown;
 	public int DeflectCooldown;
 	public bool Crime;
+	/**
+	 * Ticks left to get out after your host went down with you in it (Kind is None, Index is the
+	 * body). You can still hop from the body's eyes; at 0 the loop ends.
+	 */
+	public int Ejected;
 }

@@ -133,7 +133,7 @@ public class CombatTests
 	}
 
 	[Fact]
-	public void AGuardTelegraphsThenShoots()
+	public void AGuardTelegraphsThenShootsAndYouAreThrownOut()
 	{
 		var (n, guard, agnes) = Standoff();
 		// Whoever fires first (another patrol may see her too) has had her in its sights for the whole telegraph.
@@ -154,7 +154,42 @@ public class CombatTests
 		Assert.True(aiming[shooter] >= Night.AimTicks - 1, $"{n.Agents[shooter].Name} fired after {aiming[shooter]} ticks of aim");
 		Assert.True(n.Agents[shooter].Armed && n.Agents[shooter].Role == "security");
 		Assert.Contains(seen, e => e.Kind == EventKind.Engage && e.A == guard.Index && e.B == agnes.Index);
+		Assert.Contains(seen, e => e.Kind == EventKind.HostKilled && e.A == agnes.Index);
 		Assert.True(agnes.Dead);
+		Assert.Equal(HostKind.None, n.Ghost.Kind);
+		Assert.Equal(agnes.Index, n.Ghost.Index);
+		Assert.Equal(Night.EjectTicks, n.Ghost.Ejected);
+		Assert.True(n.CanHop);
+		Assert.Equal(agnes.Cell, n.Eyes);
+		Assert.Contains(n.HopTargets(), t => t.Kind == HostKind.Agent && t.Index == guard.Index);
+	}
+
+	[Fact]
+	public void HoppingOutOfTheBodyInTimeSavesYou()
+	{
+		var (n, guard, _) = Standoff();
+		var seen = new List<SimEvent>();
+		Assert.True(Run(n, n => n.Ghost.Ejected > 0, 3 * Night.TPS, seen));
+		for (var t = 0; t < 5; t++) n.Step([]);
+		n.Step([new Command(CommandKind.Hop, guard.Index)]);
+		Assert.Equal(HostKind.Agent, n.Ghost.Kind);
+		Assert.Equal(guard.Index, n.Ghost.Index);
+		Assert.Equal(0, n.Ghost.Ejected);
+		Assert.Equal(-1, guard.Target);
+		Assert.Equal(0, guard.AimTimer);
+		for (var t = 0; t < 2 * Night.TPS; t++) n.Step([]);
+		Assert.Equal(Phase.Night, n.Phase);
+	}
+
+	[Fact]
+	public void StayingInTheBodyEndsTheLoop()
+	{
+		var (n, _, _) = Standoff();
+		var seen = new List<SimEvent>();
+		Assert.True(Run(n, n => n.Ghost.Ejected > 0, 3 * Night.TPS, seen));
+		Assert.True(Run(n, n => n.Phase == Phase.Ended, Night.EjectTicks + 1, seen));
+		Assert.Equal(LoopEnd.Killed, n.Ended);
+		Assert.Contains(seen, e => e.Kind == EventKind.LoopEnd && e.A == (int)LoopEnd.Killed);
 	}
 
 	[Fact]
@@ -200,7 +235,7 @@ public class CombatTests
 			var n = Night.Start(World.Value, new Meta { Loop = loop });
 			var bad = new List<SimEvent>();
 			while (n.Phase != Phase.Ended)
-				bad.AddRange(n.Step([]).Where(e => e.Kind is EventKind.Killed or EventKind.KnockedOut or EventKind.Engage or EventKind.Strike
+				bad.AddRange(n.Step([]).Where(e => e.Kind is EventKind.Killed or EventKind.KnockedOut or EventKind.Engage or EventKind.Strike or EventKind.HostKilled
 					|| (e.Kind == EventKind.Shot && n.Phase == Phase.Night && e.A != n.ShooterIndex)));
 			Assert.Equal(LoopEnd.Dawn, n.Ended);
 			Assert.Empty(bad);

@@ -17,10 +17,16 @@ public sealed partial class Night
 	/** The agent you're in, or null (camera, or nothing yet). */
 	public Agent? Host => Ghost.Kind == HostKind.Agent ? Agents[Ghost.Index] : null;
 
-	/** Where your eyes are: the host's cell or the camera's. */
-	public Cell Eyes => Ghost.Kind == HostKind.Camera ? World.Cameras[Ghost.Index].At : Host?.Cell ?? World.Opening.AgentSpawn;
+	/** Where your eyes are: the host's cell or the camera's (or, thrown out, the body you were in). */
+	public Cell Eyes => Ghost.Kind switch
+	{
+		HostKind.Camera => World.Cameras[Ghost.Index].At,
+		HostKind.Agent => Agents[Ghost.Index].Cell,
+		_ when Ghost.Ejected > 0 => Agents[Ghost.Index].Cell,
+		_ => World.Opening.AgentSpawn,
+	};
 
-	public bool CanHop => Phase == Phase.Night && !Ghost.InBody && Ghost.Kind != HostKind.None && Ghost.HopCooldown == 0;
+	public bool CanHop => Phase == Phase.Night && !Ghost.InBody && (Ghost.Kind != HostKind.None || Ghost.Ejected > 0) && Ghost.HopCooldown == 0;
 
 	/** Everyone and everything you could hop into from where you are. */
 	public List<HopTarget> HopTargets()
@@ -32,7 +38,7 @@ public sealed partial class Night
 			if (!a.Possessable || (Ghost.Kind == HostKind.Agent && a.Index == Ghost.Index)) continue;
 			if (InSight(a.Cell)) list.Add(new HopTarget(HostKind.Agent, a.Index, Odds(a)));
 		}
-		if (Meta.Knows("camnet") && Ghost.Kind == HostKind.Agent)
+		if (Meta.Knows("camnet") && (Ghost.Kind == HostKind.Agent || Ghost.Ejected > 0))
 			for (var c = 0; c < World.Cameras.Length; c++)
 				if (World.Cameras[c].At.ChebyshevTo(Eyes) <= HopRange && Floor.Sees(Eyes, World.Cameras[c].At, OpenDoor))
 					list.Add(new HopTarget(HostKind.Camera, c, HopOdds.Clean));
@@ -298,6 +304,7 @@ public sealed partial class Night
 		Release();
 		Ghost.Kind = HostKind.Camera;
 		Ghost.Index = cam;
+		Ghost.Ejected = 0;
 		Ghost.Since = Tick;
 		Ghost.HopCooldown = TPS / 2;
 		Emit(EventKind.Possess, cam, (int)HostKind.Camera);
@@ -331,6 +338,7 @@ public sealed partial class Night
 		Ghost.Struggle = 0;
 		Ghost.Crime = false;
 		Ghost.HopCooldown = TPS / 2;
+		Ghost.Ejected = 0;
 		a.Mode = Mode.Possessed;
 		a.Path.Clear();
 		a.PathAt = 0;

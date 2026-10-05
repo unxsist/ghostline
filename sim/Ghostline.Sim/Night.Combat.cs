@@ -25,6 +25,7 @@ public sealed partial class Night
 	public const int GuardFireGap = 21;        // ticks from one guard shot to the next (0.7 s)
 	public const int CalmTicks = 15 * TPS;     // a guard stands down after this long without the target
 	public const int PickupReach = 128;        // Q8 (0.5 m)
+	public const int EjectTicks = 15;          // your window to hop out of a host that went down
 	public const int ShotNoise = 16, StrikeNoise = 4;
 
 	/** Guns on the floor, in the order they fell. */
@@ -134,6 +135,7 @@ public sealed partial class Night
 			Meta.Violence += 3;
 			if (Meta.First("kill")) Emit(EventKind.AiLine, text: Meta.Say(World, "first_kill"));
 		}
+		HostDown(v);
 	}
 
 	/** Struck: down for a while, then dazed, then off to tell security. */
@@ -147,6 +149,7 @@ public sealed partial class Night
 			Meta.Violence++;
 			if (Meta.First("ko")) Emit(EventKind.AiLine, text: Meta.Say(World, "first_ko"));
 		}
+		HostDown(v);
 	}
 
 	void Fall(Agent v, bool dead)
@@ -176,6 +179,20 @@ public sealed partial class Night
 		a.GapSeverity = 3;
 		a.Episode++;
 		Bark(a, a.Def!.Barks.Gap, 6 * TPS);
+	}
+
+	/**
+	 * The host you were in went down with you inside. You're thrown out with a moment to land in
+	 * someone you can see from the body; if you don't, the loop ends.
+	 */
+	void HostDown(Agent v)
+	{
+		if (!IsYou(v)) return;
+		Ghost.Kind = HostKind.None;
+		Ghost.Ejected = EjectTicks;
+		Ghost.Struggle = 0;
+		Ghost.HopCooldown = 0;
+		Emit(EventKind.HostKilled, v.Index);
 	}
 
 	/** The host you're in walks over a gun: it's theirs now. */

@@ -134,6 +134,11 @@ public sealed partial class Night
 		_moved = _faced = false;
 		foreach (var c in commands) Apply(c);
 		if (!_moved && Host is { Pose: Pose.Walk } still) Stand(still);
+		if (Ghost.Ejected > 0 && --Ghost.Ejected == 0)
+		{
+			End(LoopEnd.Killed);
+			return _events;
+		}
 		StruggleTick();
 		for (var i = 0; i < Agents.Count; i++) Think(Agents[i]);
 		for (var i = 0; i < Agents.Count; i++) Move(Agents[i]);
@@ -186,7 +191,7 @@ public sealed partial class Night
 		Phase = Phase.Ended;
 		Ended = why;
 		Emit(EventKind.LoopEnd, (int)why);
-		var trigger = why switch { LoopEnd.Dawn => "dawn", LoopEnd.Purged => "purged", _ => "footage" };
+		var trigger = why switch { LoopEnd.Dawn => "dawn", LoopEnd.Purged => "purged", LoopEnd.Killed => "killed", _ => "footage" };
 		Emit(EventKind.AiLine, text: Meta.Say(World, trigger, repeat: why != LoopEnd.Footage));
 	}
 
@@ -286,6 +291,7 @@ public sealed partial class Night
 		}
 		h.Add((int)Ghost.Kind);
 		h.Add(Ghost.Index);
+		h.Add(Ghost.Ejected);
 		return h.Value;
 	}
 
