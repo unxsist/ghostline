@@ -11,17 +11,21 @@ public sealed record PersonLook(string Role, int Skin, int Hair, int HairColor, 
 
 /**
  * A person: a skinned low-poly figure on a small skeleton, dressed by role (People/Tailor) and
- * animated in code (People/Motion): a speed-matched walk and run, an idle that breathes and
- * glances about, working, dazed, down. One mesh, a handful of shared materials. The cyan glint at
- * the nape is the implant (what makes someone wearable); the rim shell shows whose eyes you're
- * behind.
+ * animated in code (People/Motion): a walk and a run whose feet plant without sliding, standing
+ * feet that step round when the body turns, an idle that breathes and shifts its weight, working,
+ * dazed, the fall and lying down; one-shot acts (Act) and a pistol held low or aimed (SetArmed,
+ * SetAiming). One mesh, three shared materials and an ink pass. The cyan glint at the nape is the
+ * implant (what makes someone wearable); the rim shell shows whose eyes you're behind.
  */
 public partial class Person3D : Node3D
 {
 	readonly Skeleton3D _sk;
 	readonly MeshInstance3D _mesh;
 	readonly Motion _motion;
-	float _yaw, _speed, _turn;
+	readonly string _roleId;
+	readonly Color _role;
+	float _yaw, _turn, _flash;
+	Vector2 _vel;
 	Vector3 _last;
 	bool _placed;
 	int _rim = -1;
@@ -44,10 +48,11 @@ public partial class Person3D : Node3D
 			m.BoxC("implant", fit.Nape, new Vector3(0.034f, 0.034f, 0.03f), new Color(0.3f, 1f, 1f));
 		}
 		Triangles = m.Triangles;
-		var role = Paint.RoleColour(look.Role);
+		_roleId = look.Role;
+		_role = Paint.RoleColour(look.Role);
 		_mesh = new MeshInstance3D
 		{
-			Mesh = m.Commit(k => Mat(k, look.Role, role)),
+			Mesh = m.Commit(k => Mat(k, _roleId, _role)),
 			Skin = _sk.CreateSkinFromRestTransforms(),
 			CustomAabb = new Aabb(new Vector3(-1.4f, -0.2f, -1.4f), new Vector3(2.8f, 2.4f, 2.8f)),
 		};
@@ -150,6 +155,13 @@ public partial class Person3D : Node3D
 
 	// ------------------------------------------------------------------ per frame
 
+	static float Wrap(float a)
+	{
+		while (a > MathF.PI) a -= Mathf.Tau;
+		while (a < -MathF.PI) a += Mathf.Tau;
+		return a;
+	}
+
 	/** Place and animate: position in metres, facing in brads (0 east, 64 north). */
 	public void Show(Vector3 at, int facing, Pose pose, double delta)
 	{
@@ -166,45 +178,87 @@ public partial class Person3D : Node3D
 			foreach (var b in new[] { Bone.HandL, Bone.HandR }) _sk.SetBonePoseScale((int)b, Vector3.One * 1.15f);
 			foreach (var b in new[] { Bone.FootL, Bone.FootR }) _sk.SetBonePoseScale((int)b, Vector3.One * 1.08f);
 		}
-		var moved = new Vector2(at.X - _last.X, at.Z - _last.Z).Length();
-		var inst = dt > 0 && moved < 1f ? moved / dt : 0;
-		_speed = Mathf.Lerp(_speed, inst, 1f - MathF.Exp(-dt * 7f));
+		var moved = new Vector2(at.X - _last.X, at.Z - _last.Z);
+		var inst = dt > 0 && moved.Length() < 1f ? moved / dt : Vector2.Zero;
+		_vel = _vel.Lerp(inst, 1f - MathF.Exp(-dt * 14f));
 		_last = at;
 
 		var prev = _yaw;
-		_yaw = Mathf.LerpAngle(_yaw, target, 1f - MathF.Exp(-dt * 11f));
-		var d = _yaw - prev;
-		while (d > MathF.PI) d -= Mathf.Tau;
-		while (d < -MathF.PI) d += Mathf.Tau;
+		_yaw = Mathf.LerpAngle(_yaw, target, 1f - MathF.Exp(-dt * 10f));
+		var d = Wrap(_yaw - prev);
 		_turn = Mathf.Lerp(_turn, dt > 0 ? d / dt : 0, 1f - MathF.Exp(-dt * 10f));
 
 		Position = at;
 		Rotation = new Vector3(0, _yaw, 0);
 		Pose = pose;
-		_motion.Update(dt, pose, _speed, _turn);
+		// The ground velocity in the body's own frame (x to its left, y ahead).
+		var (s, c) = MathF.SinCos(-_yaw);
+		var local = new Vector2(_vel.X * c + _vel.Y * s, -_vel.X * s + _vel.Y * c);
+		_motion.Update(dt, pose, local, _turn, Wrap(target - _yaw), new Vector2(at.X, at.Z), _yaw, target);
 		var rot = _motion.Rot;
 		for (var i = 1; i < Body.Bones; i++) _sk.SetBonePoseRotation(i, rot[i]);
 		_sk.SetBonePosePosition((int)Bone.Hips, _motion.HipsPos);
 		_sk.SetBonePoseRotation((int)Bone.Root, _motion.RootRot);
 		_sk.SetBonePosePosition((int)Bone.Root, _motion.RootPos);
+		_flash = Math.Max(0, _flash - dt);
+		if (_muzzle != null) _muzzle.Visible = _flash > 0 && _gun!.Visible;
 	}
 
-	BoneAttachment3D? _gun;
+	/**
+	 * A one-shot act: "punch" (a straight right, then a left hook, alternating; about a quarter
+	 * second), "shoot" (the pistol up along the facing, a kick and a muzzle flash, then held up a
+	 * moment), "hit" (a flinch). The fall comes by itself when the pose goes to Down.
+	 */
+	public void Act(string act)
+	{
+		_motion.Act(act);
+		if (act == "shoot") _flash = 0.05f;
+	}
 
-	/** A pistol in the right hand while they carry one (guards, or anyone who picked one up). */
+	/** Hold the pistol up in both hands along the facing (guards drawing on someone, your armed host), or lower it. */
+	public void SetAiming(bool on) => _motion.Aiming = on;
+
+	BoneAttachment3D? _gun;
+	MeshInstance3D? _muzzle;
+
+	/** A pistol in the right hand while they carry one (guards, or anyone who picked one up): held low, pointing at the floor ahead. */
 	public void SetArmed(bool on)
 	{
+		_motion.Armed = on;
 		if (_gun == null)
 		{
 			if (!on) return;
-			var dark = new StandardMaterial3D { AlbedoColor = new Color(0.1f, 0.1f, 0.12f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
 			_gun = new BoneAttachment3D { BoneIdx = (int)Bone.HandR };
 			_sk.AddChild(_gun);
-			var body = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.045f, 0.07f, 0.24f) }, MaterialOverride = dark, Position = new Vector3(0, -0.06f, 0.08f) };
-			_gun.AddChild(body);
-			_gun.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.04f, 0.11f, 0.06f) }, MaterialOverride = dark, Position = new Vector3(0, -0.03f, -0.02f) });
+			_gun.AddChild(new MeshInstance3D { Mesh = Pistol(_roleId, _role) });
+			_muzzle = new MeshInstance3D { Mesh = Flash(_roleId, _role), Visible = false };
+			_gun.AddChild(_muzzle);
 		}
 		_gun.Visible = on;
+	}
+
+	/**
+	 * The pistol, in the hand's frame: the hand's fingers run along -Y and its thumb is +Z, so the
+	 * slide sits along -Y on the thumb side of the fist and the grip goes down into it. Aimed, the
+	 * fingers point along the facing and the thumb is up.
+	 */
+	static ArrayMesh Pistol(string roleId, Color role)
+	{
+		var b = new MeshBuilder();
+		var metal = new Color(0.2f, 0.21f, 0.25f);
+		b.Box("trim", new Vector3(-0.017f, -0.2f, 0.036f), new Vector3(0.017f, 0.012f, 0.076f), metal);    // the slide
+		b.Box("trim", new Vector3(-0.015f, -0.045f, -0.03f), new Vector3(0.015f, 0.008f, 0.04f), metal);   // the grip
+		return b.Commit(k => Mat(k, roleId, role));
+	}
+
+	/** A muzzle flash: a hot star a few texels across at the end of the slide. */
+	static ArrayMesh Flash(string roleId, Color role)
+	{
+		var b = new MeshBuilder();
+		var hot = new Color(1f, 0.86f, 0.4f);
+		b.BoxC("emit", new Vector3(0, -0.25f, 0.056f), new Vector3(0.05f, 0.1f, 0.05f), hot);
+		b.BoxC("emit", new Vector3(0, -0.23f, 0.056f), new Vector3(0.11f, 0.04f, 0.11f), hot);
+		return b.Commit(k => Mat(k, roleId, role));
 	}
 
 	/** 0 off, 1 the host you're in; `struggle` turns it hot. */

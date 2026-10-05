@@ -335,6 +335,18 @@ public partial class WorldView : Control
 		return n > 0 ? new Vector3(sx / n, 0, sz / n) : new Vector3(f.W / 2f, 0, f.H / 2f);
 	}
 
+	/** A one-shot act on an agent's figure: "punch", "shoot" or "hit" (Person3D.Act). */
+	public void Act(int agentIndex, string act)
+	{
+		if (agentIndex >= 0 && agentIndex < _people.Count) _people[agentIndex].Act(act);
+	}
+
+	/** An agent's figure holds its pistol up along its facing, or lowers it. */
+	public void SetAiming(int agentIndex, bool on)
+	{
+		if (agentIndex >= 0 && agentIndex < _people.Count) _people[agentIndex].SetAiming(on);
+	}
+
 	/** A gun going off: the room jumps (the tracer and the ring are drawn by the caller). */
 	public void MuzzleFlash(Vector3 at) => Shake(1f);
 
