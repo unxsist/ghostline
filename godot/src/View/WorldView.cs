@@ -10,8 +10,9 @@ namespace Ghostline.View;
 /**
  * The world, rendered as real 3D at a low resolution and shown scaled up by whole pixels: the
  * pixel-art look comes from the resolution, the banded light, the outlines and the dither, not
- * from sprites. The camera snaps to the pixel grid and the display shifts by the leftover, so
- * scrolling is smooth but pixels never swim. It only reads the Night; it never changes it.
+ * from sprites. The camera looks straight north (walls run along the pixel grid), snaps to the
+ * texel grid, and the display shifts by the leftover in whole screen pixels, so scrolling is
+ * smooth but pixels never swim. It only reads the Night; it never changes it.
  *
  * The rest of the game speaks in "world pixels" (16 per cell, the sim's plane); this view turns
  * them into metres.
@@ -21,9 +22,14 @@ public partial class WorldView : Control
 	public const int Px = 16;
 	public const float PxPerMetre = 32f;
 	public const float Pitch = 55f;
-	public float Yaw = 35f;
+	/** Straight on: the camera looks north, so walls and corridors are exact pixel rows and columns. */
+	public const float Yaw = 0f;
+	/** How far back the camera sits along its view (metres): just clear of everything in the room. */
+	const float Back = 20f;
+	const float Texel = 1f / PxPerMetre;
 
 	SubViewport _port = null!;
+	Node2D _screen = null!;
 	TextureRect _display = null!;
 	Camera3D _cam = null!;
 	Node3D _root = null!;
@@ -34,12 +40,12 @@ public partial class WorldView : Control
 	WorldDef _def = null!;
 	Night? _night;
 	int _scale = 2;
+	int _zoom = 1;
 	Vector3 _focus;
 	bool _snap = true;
 	float _meshMode;
 	float _glitch;
 	Vector2 _offset;
-	float _zoom = 1f, _zoomGoal = 1f;
 	float _shake;
 	float _hurt;
 	float _meshHold;
@@ -49,7 +55,8 @@ public partial class WorldView : Control
 	Label _fps = null!;
 	double _fpsAcc;
 	int _fpsFrames;
-	double _qualityClock;
+	bool _fpsClean = true;
+	ulong _lastTick, _born;
 	int _quality = 2;
 
 	public bool Replay { get; private set; }
@@ -65,23 +72,30 @@ public partial class WorldView : Control
 		_port = new SubViewport
 		{
 			OwnWorld3D = true, Msaa3D = Viewport.Msaa.Disabled, ScreenSpaceAA = Viewport.ScreenSpaceAAEnum.Disabled,
-			RenderTargetUpdateMode = SubViewport.UpdateMode.Always, PositionalShadowAtlasSize = 4096,
+			RenderTargetUpdateMode = SubViewport.UpdateMode.Always, PositionalShadowAtlasSize = 2048,
 		};
 		AddChild(_port);
+		// The display lives in real screen pixels: this node undoes the canvas stretch, so whole-pixel offsets stay whole.
+		_screen = new Node2D();
+		AddChild(_screen);
 		_display = new TextureRect { Texture = _port.GetTexture(), TextureFilter = TextureFilterEnum.Nearest, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
-		AddChild(_display);
+		_screen.AddChild(_display);
 
 		_root = new Node3D();
 		_port.AddChild(_root);
 		var env = MakeEnvironment();
-		if (Main.Args.ContainsKey("nossr")) env.SsrEnabled = false;
-		if (Main.Args.ContainsKey("noglow")) env.GlowEnabled = false;
-		if (Main.Args.ContainsKey("nofog")) env.VolumetricFogEnabled = false;
+		if (Main.Args.ContainsKey("noao")) env.SsaoEnabled = false;
 		_env = env;
 		_root.AddChild(new WorldEnvironment { Environment = env });
-		_cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 14, Far = 300, Near = 0.05f };
+		_cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 12, Far = 300, Near = 0.05f };
 		_root.AddChild(_cam);
 		_post = Shaders.Post();
+		// Look-dev: --stops <n> sets the light's step size, --postbands steps the final colour instead, --nobands neither.
+		var stops = Main.Args.TryGetValue("stops", out var st) ? float.Parse(st, System.Globalization.CultureInfo.InvariantCulture) : 1.5f;
+		if (Main.Args.ContainsKey("nobands")) stops = 0;
+		var post = Main.Args.ContainsKey("postbands");
+		RenderingServer.GlobalShaderParameterSet("light_stops", post ? 0f : stops);
+		_post.SetShaderParameter("stops", post ? stops : 0f);
 		_cam.AddChild(new MeshInstance3D
 		{
 			Mesh = new QuadMesh { Size = new Vector2(2, 2) }, MaterialOverride = _post, ExtraCullMargin = 16384,
@@ -96,6 +110,7 @@ public partial class WorldView : Control
 		_fps = new Label { Visible = false, Position = new Vector2(8, 8), MouseFilter = MouseFilterEnum.Ignore };
 		_fps.AddThemeColorOverride("font_color", new Color(0.45f, 0.95f, 1f));
 		AddChild(_fps);
+		_born = _lastTick = Time.GetTicksUsec();
 	}
 
 	public override void _UnhandledInput(InputEvent e)
@@ -104,69 +119,67 @@ public partial class WorldView : Control
 	}
 
 	/**
-	 * Keep it smooth on whatever it runs on: measure the frame rate once things settle, and drop
-	 * the expensive effects (bounce light, reflections, then haze and AO) if it can't keep up.
+	 * Keep it smooth on whatever it runs on: measure the real frame rate once things settle (after
+	 * five seconds, never while time is slowed), and drop the expensive effects (AO, then most
+	 * shadows) if it can't keep up. F3 shows the numbers.
 	 */
-	void Quality(double delta)
+	void Quality()
 	{
-		_fpsAcc += delta;
+		var now = Time.GetTicksUsec();
+		var real = (now - _lastTick) / 1e6;
+		_lastTick = now;
+		if (Engine.TimeScale < 1) _fpsClean = false;
+		_fpsAcc += real;
 		_fpsFrames++;
 		if (_fpsAcc < 1.0) return;
 		var fps = _fpsFrames / _fpsAcc;
-		_fps.Text = $"{fps:0} fps  {_port.Size.X}x{_port.Size.Y} x{_scale}  quality {_quality}";
+		var clean = _fpsClean && now - _born > 5_000_000;
 		_fpsAcc = 0;
 		_fpsFrames = 0;
-		_qualityClock += 1;
-		if (_qualityClock < 3 || Main.Args.ContainsKey("shot") || Main.Args.ContainsKey("tour")) return;
+		_fpsClean = true;
+		var rid = _port.GetViewportRid();
+		long Draws(RenderingServer.ViewportRenderInfoType t) => RenderingServer.ViewportGetRenderInfo(rid, t, RenderingServer.ViewportRenderInfo.DrawCallsInFrame);
+		var (seen, shadow) = (Draws(RenderingServer.ViewportRenderInfoType.Visible), Draws(RenderingServer.ViewportRenderInfoType.Shadow));
+		_fps.Text = $"{fps:0} fps  {_port.Size.X}x{_port.Size.Y} x{_scale}  quality {_quality}\n{seen + shadow} draws ({seen} seen, {shadow} shadow)";
+		if (Main.Args.ContainsKey("stats")) GD.Print($"[stats] {_fps.Text.Replace('\n', ' ')}");
+		if (!clean || Main.Args.ContainsKey("shot") || Main.Args.ContainsKey("tour")) return;
 		if (fps < 40 && _quality == 2)
 		{
 			_quality = 1;
-			_env.SsilEnabled = false;
-			_env.SsrEnabled = false;
-			GD.Print($"[quality] {fps:0} fps: bounce light and reflections off");
+			_env.SsaoEnabled = false;
+			GD.Print($"[quality] {fps:0} fps: AO off");
 		}
 		else if (fps < 26 && _quality == 1)
 		{
 			_quality = 0;
-			_env.VolumetricFogEnabled = false;
-			_env.SsaoEnabled = false;
 			_stage.ShadowsOnly(4);
-			GD.Print($"[quality] {fps:0} fps: haze, AO and most shadows off");
+			GD.Print($"[quality] {fps:0} fps: most shadows off");
 		}
 	}
 
+	/**
+	 * Light that stays crisp when magnified: no glow, no fog, no bounce light, no screen-space
+	 * reflections (all of them smear); the post pass draws the halos and the haze in hard steps
+	 * instead. Only tight AO, at full resolution.
+	 */
 	static Godot.Environment MakeEnvironment() => new()
 	{
 		BackgroundMode = Godot.Environment.BGMode.Color,
 		BackgroundColor = new Color(0.008f, 0.01f, 0.02f),
 		AmbientLightSource = Godot.Environment.AmbientSource.Color,
 		AmbientLightColor = new Color(0.25f, 0.3f, 0.55f),
-		AmbientLightEnergy = 0.85f,
+		AmbientLightEnergy = 1.0f,
 		TonemapMode = Godot.Environment.ToneMapper.Agx,
-		TonemapExposure = 1.25f,
-		GlowEnabled = true,
-		GlowIntensity = 0.7f,
-		GlowStrength = 1.0f,
-		GlowBloom = 0.02f,
-		GlowHdrThreshold = 1.2f,
-		GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
+		TonemapExposure = 1.45f,
+		GlowEnabled = false,
 		SsaoEnabled = true,
-		SsaoRadius = 1.2f,
-		SsaoIntensity = 2.0f,
-		SsilEnabled = true,
-		SsilRadius = 4f,
-		SsilIntensity = 1.4f,
-		SsrEnabled = true,
-		SsrMaxSteps = 48,
-		SsrFadeIn = 0.15f,
-		SsrFadeOut = 2.0f,
-		VolumetricFogEnabled = true,
-		VolumetricFogDensity = 0.0f,
-		VolumetricFogAlbedo = new Color(0.55f, 0.62f, 0.8f),
-		VolumetricFogAnisotropy = 0.45f,
-		VolumetricFogLength = 90,
-		VolumetricFogGIInject = 0,
-		VolumetricFogAmbientInject = 0,
+		SsaoRadius = 0.5f,
+		SsaoIntensity = 1.6f,
+		SsaoDetail = 0f,
+		SsaoSharpness = 1f,
+		SsilEnabled = false,
+		SsrEnabled = false,
+		VolumetricFogEnabled = false,
 		AdjustmentEnabled = true,
 		AdjustmentContrast = 1.08f,
 		AdjustmentSaturation = 1.2f,
@@ -181,6 +194,8 @@ public partial class WorldView : Control
 	{
 		_def = def;
 		_stage.Build(def);
+		var a = _stage.Atrium;
+		_post.SetShaderParameter("atrium", new Vector4(a.Position.X, a.Position.Y, a.End.X, a.End.Y));
 	}
 
 	public void Bind(Night night)
@@ -209,9 +224,8 @@ public partial class WorldView : Control
 	public void Sync(double delta, bool aiming)
 	{
 		var dt = (float)delta;
-		_zoom = Mathf.Lerp(_zoom, _zoomGoal, 1f - MathF.Exp(-dt * 3f));
+		Quality();
 		Layout();
-		Quality(delta);
 		if (_night is not { } n) return;
 		if (!Replay)
 			for (var i = 0; i < n.Agents.Count; i++)
@@ -226,13 +240,13 @@ public partial class WorldView : Control
 
 		var eyes = n.Ghost.Kind == HostKind.Camera ? To3(CellCentre(n.World.Cameras[n.Ghost.Index].At))
 			: n.Host is { } h ? Q8To3(h.X, h.Y) : To3(CellCentre(n.Eyes));
+		_shake = Mathf.MoveToward(_shake, 0f, dt * 2f);
 		if (_attract)
 		{
-			// The title: a slow drift around the atrium, the tower turning under the rain.
+			// The title: a slow pan back and forth across the atrium and the floor around it.
 			_attractT += dt;
-			Yaw = 35f + MathF.Sin(_attractT * 0.06f) * 40f;
 			var c = AtriumCentre();
-			_focus = c + new Vector3(MathF.Cos(_attractT * 0.05f) * 6f, 0, MathF.Sin(_attractT * 0.07f) * 3f);
+			_focus = c + new Vector3(MathF.Sin(_attractT * 0.045f) * 12f, 0, MathF.Sin(_attractT * 0.031f) * 4f - 1f);
 			PlaceCamera(_focus);
 		}
 		else if (!Replay) Follow(FocusOverride ?? eyes, delta);
@@ -241,13 +255,10 @@ public partial class WorldView : Control
 		_meshMode = Mathf.MoveToward(_meshMode, aiming || _meshHold > 0 ? 1f : 0f, dt * 5f);
 		_glitch = Mathf.MoveToward(_glitch, 0f, dt * 2.5f);
 		_hurt = Mathf.MoveToward(_hurt, 0f, dt * 1.2f);
-		_shake = Mathf.MoveToward(_shake, 0f, dt * 2f);
 		_post.SetShaderParameter("mesh_mode", _meshMode);
 		_post.SetShaderParameter("glitch", _glitch);
 		_post.SetShaderParameter("hurt", _hurt);
-		var focusScreen = _cam.UnprojectPosition(_focus + new Vector3(0, 0.9f, 0));
-		var fwd = -_cam.GlobalBasis.Z;
-		_stage.Sync(n, delta, focusScreen, _focus, new Vector3(fwd.X, 0, fwd.Z).Normalized(), 3.4f * PxPerMetre);
+		_stage.Sync(n, delta);
 		Overlay.Aiming = aiming;
 		Overlay.Draw(delta);
 	}
@@ -255,7 +266,7 @@ public partial class WorldView : Control
 	/** A jolt of mesh static (hops, purges). */
 	public void Glitch(float amount) => _glitch = Math.Max(_glitch, amount);
 
-	/** Shake the camera (a shot, a slam). */
+	/** Shake the camera (a shot, a slam): it jumps by whole texels. */
 	public void Shake(float amount) => _shake = Math.Max(_shake, amount);
 
 	/** Bleed red at the edges (you're hit). */
@@ -264,19 +275,18 @@ public partial class WorldView : Control
 	/** Drop into the mesh for a moment (the AI catching you). */
 	public void MeshPulse(float seconds) => _meshHold = Math.Max(_meshHold, seconds);
 
-	/** 1 is normal; more is closer. */
-	public void Zoom(float z) => _zoomGoal = z;
+	/**
+	 * Closer, in whole steps: 2 shows every texel twice as big (the port halves), 3 three times,
+	 * and so on; it snaps at once, so nothing is ever resampled. Anything under 1 is 1.
+	 */
+	public void Zoom(float z) => _zoom = Math.Max(1, (int)MathF.Round(z));
 
-	/** The title's slow drift around the atrium. */
+	/** The title's slow pan across the atrium. */
 	public void Attract(bool on)
 	{
 		_attract = on;
 		_attractT = 0;
-		if (!on)
-		{
-			Yaw = 35f;
-			_snap = true;
-		}
+		if (!on) _snap = true;
 	}
 
 	Vector3 AtriumCentre()
@@ -298,7 +308,7 @@ public partial class WorldView : Control
 	/** A gun going off: a hard white light for a moment, and the room jumps. */
 	public void MuzzleFlash(Vector3 at)
 	{
-		var light = new OmniLight3D { Position = at + new Vector3(0, 1.4f, 0), LightColor = new Color(1f, 0.85f, 0.6f), LightEnergy = 7f, OmniRange = 6f, ShadowEnabled = true, LightVolumetricFogEnergy = 0.6f };
+		var light = new OmniLight3D { Position = at + new Vector3(0, 1.4f, 0), LightColor = new Color(1f, 0.85f, 0.6f), LightEnergy = 7f, OmniRange = 6f, ShadowEnabled = true };
 		_root.AddChild(light);
 		var tw = light.CreateTween();
 		tw.TweenProperty(light, "light_energy", 0f, 0.18f);
@@ -313,52 +323,67 @@ public partial class WorldView : Control
 	{
 		_focus = _snap ? target : _focus.Lerp(target, 1f - MathF.Exp(-(float)delta * (FocusOverride != null ? 2.2f : 5f)));
 		_snap = false;
-		var jitter = _shake > 0 ? new Vector3((GD.Randf() - 0.5f), 0, (GD.Randf() - 0.5f)) * _shake * 0.35f : Vector3.Zero;
-		PlaceCamera(_focus + jitter);
+		var kick = Vector2I.Zero;
+		if (_shake > 0)
+		{
+			var k = _shake * 3f;
+			kick = new Vector2I((int)MathF.Round((GD.Randf() - 0.5f) * 2f * k), (int)MathF.Round((GD.Randf() - 0.5f) * 2f * k));
+		}
+		PlaceCamera(_focus, kick);
 	}
 
-	/** Point the camera at a spot, snapped to whole texels; the display carries the remainder. */
-	void PlaceCamera(Vector3 focus)
+	static readonly Basis View = Basis.FromEuler(new Vector3(Mathf.DegToRad(-Pitch), Mathf.DegToRad(Yaw), 0));
+
+	/**
+	 * Point the camera at a spot, snapped to whole texels (plus `kick` whole texels of shake); the
+	 * display carries the remainder. The texel grid's origin goes to the shaders, so dither
+	 * patterns stay put on the world instead of crawling with the screen.
+	 */
+	void PlaceCamera(Vector3 focus, Vector2I kick = default)
 	{
-		var basis = Basis.FromEuler(new Vector3(Mathf.DegToRad(-Pitch), Mathf.DegToRad(Yaw), 0));
-		var pos = focus + basis.Z * 40f;
-		var texel = 1f / (PxPerMetre * _zoom);
-		var r = pos.Dot(basis.X);
-		var u = pos.Dot(basis.Y);
-		var rs = MathF.Round(r / texel) * texel;
-		var us = MathF.Round(u / texel) * texel;
-		_cam.GlobalTransform = new Transform3D(basis, pos + basis.X * (rs - r) + basis.Y * (us - u));
-		_offset = new Vector2(-(r - rs) / texel, (u - us) / texel) * _scale;
+		var pos = focus + View.Z * Back;
+		var r = pos.Dot(View.X) / Texel;
+		var u = pos.Dot(View.Y) / Texel;
+		var (rs, us) = (MathF.Round(r), MathF.Round(u));
+		var (rk, uk) = (rs + kick.X, us + kick.Y);
+		_cam.GlobalTransform = new Transform3D(View, pos + View.X * ((rk - r) * Texel) + View.Y * ((uk - u) * Texel));
+		_offset = new Vector2(-(r - rs), u - us) * _scale;
+		RenderingServer.GlobalShaderParameterSet("texel_origin", new Vector2(rk, -uk));
+		Place();
 	}
 
-	/** Size the low-res port to the window: whole-pixel scale, a pixel of margin for the scroll. */
+	/** Size the low-res port to the window: about 360 rows, a whole-pixel scale, a texel of margin for the scroll. */
 	void Layout()
 	{
-		var real = DisplayServer.WindowGetSize();
-		var virt = GetViewportRect().Size;
-		if (real.Y <= 0 || virt.Y <= 0) return;
-		var f = real.Y / virt.Y;
-		_scale = Math.Max(1, (int)MathF.Round(real.Y / 280f));
-		var w = (int)MathF.Ceiling((float)real.X / _scale) + 2;
-		var h = (int)MathF.Ceiling((float)real.Y / _scale) + 2;
+		var win = GetTree().Root.Size;
+		if (win.X <= 0 || win.Y <= 0) return;
+		_scale = Math.Max(1, (int)MathF.Round(win.Y / 360f)) * _zoom;
+		// Even sizes put the camera on a texel corner, so texel centres never sit on a grid line.
+		var w = ((win.X + _scale - 1) / _scale + 3) & ~1;
+		var h = ((win.Y + _scale - 1) / _scale + 3) & ~1;
 		if (_port.Size.X != w || _port.Size.Y != h) _port.Size = new Vector2I(w, h);
-		_cam.Size = h / (PxPerMetre * _zoom);
-		var size = new Vector2(w, h) * _scale;
-		var origin = (new Vector2(real.X, real.Y) - size) / 2 + _offset;
-		_display.Position = origin / f;
-		_display.Size = size / f;
+		_cam.Size = h / PxPerMetre;
+		_screen.Transform = (GetViewport().GetFinalTransform() * GetGlobalTransformWithCanvas()).AffineInverse();
+		Place();
+	}
+
+	/** The display, centred on the window plus the camera's leftover, on whole screen pixels. */
+	void Place()
+	{
+		var win = GetTree().Root.Size;
+		var size = new Vector2(_port.Size.X, _port.Size.Y) * _scale;
+		var origin = (new Vector2(win.X, win.Y) - size) / 2 + _offset;
+		_display.Position = new Vector2(MathF.Round(origin.X), MathF.Round(origin.Y));
+		_display.Size = size;
 	}
 
 	// ------------------------------------------------------------------ between the world and the screen
 
-	float StretchFactor => DisplayServer.WindowGetSize().Y / Math.Max(1f, GetViewportRect().Size.Y);
+	/** Canvas coordinates (what the HUD works in) to real screen pixels, and back. */
+	Transform2D CanvasToScreen => GetViewport().GetFinalTransform();
 
 	/** A point in the 3D world to the window's (virtual) canvas coordinates. */
-	public Vector2 ScreenOf(Vector3 p)
-	{
-		var px = _cam.UnprojectPosition(p);
-		return _display.Position + px * _scale / StretchFactor;
-	}
+	public Vector2 ScreenOf(Vector3 p) => CanvasToScreen.AffineInverse() * (_display.Position + _cam.UnprojectPosition(p) * _scale);
 
 	/** A spot above an agent's head (metres up) on screen. */
 	public Vector2 ScreenOfAgent(Agent a, float height = 2.15f) => ScreenOf(Q8To3(a.X, a.Y, height));
@@ -369,7 +394,7 @@ public partial class WorldView : Control
 	/** Screen to world pixels, on the floor plane. */
 	public Vector2 ScreenToWorld(Vector2 screen)
 	{
-		var px = (screen - _display.Position) * StretchFactor / _scale;
+		var px = (CanvasToScreen * screen - _display.Position) / _scale;
 		var o = _cam.ProjectRayOrigin(px);
 		var d = _cam.ProjectRayNormal(px);
 		if (MathF.Abs(d.Y) < 1e-4f) return Vector2.Zero;
@@ -400,7 +425,7 @@ public partial class WorldView : Control
 		Replay = on;
 		_post.SetShaderParameter("footage", on ? 1f : 0f);
 		Overlay.Visible = !on;
-		Zoom(on ? 1.7f : 1f);
+		Zoom(on ? 2f : 1f);
 		_snap = true;
 	}
 
@@ -418,6 +443,7 @@ public partial class WorldView : Control
 		var target = To3(camAtPx);
 		_focus = _snap ? target : _focus.Lerp(target, 0.08f);
 		_snap = false;
+		Layout();
 		PlaceCamera(_focus);
 	}
 }
