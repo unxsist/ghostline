@@ -70,7 +70,8 @@ public partial class Marks : MeshInstance3D
 				if (a.Kind != AgentKind.Resident || a.Mode is Mode.Possessed or Mode.Down or Mode.Gone or Mode.Dazed) continue;
 				var (range, half) = n.SightOf(a);
 				var guard = a.Role == "security";
-				var sus = a.Mode == Mode.Engage ? 1f : a.Suspicion / 1000f;
+				// Red means they're drawing on someone; a guard running down a noise stays amber.
+				var sus = a.Mode == Mode.Engage && a.Target >= 0 ? 1f : a.Mode == Mode.Engage ? 0.3f : a.Suspicion / 1000f;
 				var col = (guard ? new Color(1f, 0.55f, 0.1f) : new Color(1f, 0.92f, 0.55f)).Lerp(new Color(1f, 0.15f, 0.1f), Math.Min(1f, sus * 1.4f));
 				Cone(n, tris, lines, Pos(a, 0), a.Facing, range, half, col, 0.09f + Math.Min(sus, 0.5f) * 0.22f);
 			}
@@ -208,7 +209,7 @@ public partial class Marks : MeshInstance3D
 		}
 		// Two flat steps: a faint fill and a brighter edge one texel wide.
 		var e = eye + new Vector3(0, 0.04f, 0);
-		var fill = new Color(col, alpha * 0.3f);
+		var fill = new Color(col, alpha * 0.15f);
 		var rim = new Color(col, Math.Min(0.8f, alpha * 3f));
 		for (var i = 0; i < pts.Count - 1; i++)
 		{

@@ -158,7 +158,7 @@ public partial class Session : Node
 		_hud.SetWorldUiVisible(true);
 		_view.FocusOverride = null;
 		_view.Zoom(1f);
-		if (_night.Host is { } host) Tip("host", $"You're inside {host.Name} now. SPACE: hop into anyone you can see.");
+		Tip("host", "You're in someone else now. SPACE: hop into anyone you can see.");
 		var body = _night.Agents[_night.BodyIndex];
 		_view.MeshPulse(1.2f);
 		_view.Glitch(1.2f);
