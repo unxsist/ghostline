@@ -20,8 +20,8 @@ namespace Ghostline.View;
 public partial class WorldView : Control
 {
 	public const int Px = 16;
-	/** Isometric, the pixel-art way: a metre along the floor is 24 pixels across and 12 down (2:1 lines). */
-	public const float PxPerMetre = 33.941125f;
+	/** Isometric, the pixel-art way: a metre along the floor is 32 pixels across and 16 down (2:1 lines). */
+	public const float PxPerMetre = 45.254834f;
 	public const float Pitch = 30f;
 	/** The camera looks north-west: back walls are the north and west walls of every room. */
 	public const float Yaw = 45f;

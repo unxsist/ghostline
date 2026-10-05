@@ -16,14 +16,15 @@ namespace Ghostline.Look;
  */
 public static class Paint
 {
-	/** The bake-off: three colour treatments of the same world. */
-	public enum Style { Clean, Bold, Steel }
+	/** The colour treatments from the bake-off; Mixed (clean walls, floors in the area's colour) won. */
+	public enum Style { Mixed, Clean, Bold, Steel }
 
-	public static Style Current = Main.Args.GetValueOrDefault("style", "a") switch
+	public static Style Current = Main.Args.GetValueOrDefault("style", "m") switch
 	{
+		"a" => Style.Clean,
 		"b" => Style.Bold,
 		"c" => Style.Steel,
-		_ => Style.Clean,
+		_ => Style.Mixed,
 	};
 
 	/** An area's colours: its key hue, floor, wall face, wall trim (wainscot, door frames), and the colour of its light. */
@@ -33,7 +34,7 @@ public static class Paint
 	{
 		["lobby"] = new(0.95f, 0.66f, 0.2f),       // amber
 		["ring"] = new(0.3f, 0.82f, 0.92f),        // cyan over white stone
-		["open_office"] = new(0.28f, 0.5f, 0.95f), // blue
+		["open_office"] = new(0.4f, 0.85f, 0.66f), // mint (blue is the staff's)
 		["exec_a"] = new(0.86f, 0.72f, 0.42f),     // walnut and gold
 		["exec_b"] = new(0.86f, 0.72f, 0.42f),
 		["director"] = new(0.9f, 0.78f, 0.36f),
@@ -56,6 +57,8 @@ public static class Paint
 		var steel = new Color(0.42f, 0.46f, 0.54f);
 		return Current switch
 		{
+			// Clean light walls; floors carry the area's colour, pale enough that people in their uniforms stand out.
+			Style.Mixed => new Zone(key, Mix(key, white, room == "ring" ? 0.72f : 0.6f), Mix(white, key, 0.07f), Mix(key, Colors.Black, 0.12f), Mix(Colors.White, key, 0.3f)),
 			// Light stone and white walls; the area's colour in its trim and its light.
 			Style.Clean => new Zone(key, Mix(white, key, 0.12f), Mix(white, key, 0.06f), Mix(key, Colors.Black, 0.1f), Mix(Colors.White, key, 0.25f)),
 			// The area's colour everywhere: floors saturated, walls a lighter tint, dark trim.
@@ -108,7 +111,7 @@ public static class Paint
 			{
 				var r = roomOf[(py / LightRes) * f.W + px / LightRes];
 				var z = ZoneOf(r >= 0 ? def.Rooms[r].Id : "ring");
-				light[py * w + px] = Mix(Colors.White, z.Light, 0.35f) * (Current == Style.Steel ? 0.92f : 0.97f);
+				light[py * w + px] = Mix(Colors.White, z.Light, 0.35f) * (Current == Style.Steel ? 0.85f : 0.88f);
 			}
 
 		// Pools under the lamps, in rings, kept to the lamp's room.
@@ -132,11 +135,31 @@ public static class Paint
 					if (px < 0 || py < 0 || px >= w || py >= h) continue;
 					if (roomOf[(py / LightRes) * f.W + px / LightRes] != room) continue;
 					var d = MathF.Sqrt((px + 0.5f - cx) * (px + 0.5f - cx) + (py + 0.5f - cy) * (py + 0.5f - cy)) / rad;
-					var add = d < 0.42f ? 0.2f : d < 0.72f ? 0.11f : d < 1f ? 0.05f : 0f;
+					var add = d < 0.4f ? 0.3f : d < 0.7f ? 0.17f : d < 1f ? 0.07f : 0f;
 					if (add <= 0) continue;
 					light[py * w + px] += tint * add;
 				}
 		}
+
+		// Things that glow throw their colour on the floor round them: screens green, vending machines
+		// cold white, the neon pink, server racks blue. Two rings, kept to the room.
+		foreach (var p in def.Props)
+		{
+			var (glow, r, at) = p.Kind.Id switch
+			{
+				"terminal" or "desk" => (new Color(0.4f, 1f, 0.55f), 1.3f, 0.5f),
+				"reception_desk" => (new Color(0.35f, 0.9f, 1f), 2.2f, 0.5f),
+				"vending_machine" => (new Color(0.7f, 0.9f, 1f), 1.8f, 1f),
+				"coffee_machine" => (new Color(1f, 0.7f, 0.4f), 1.2f, 1f),
+				"neon_sign" => (new Color(1f, 0.35f, 0.8f), 3.2f, 1.6f),
+				"cctv_wall" => (new Color(0.45f, 1f, 0.6f), 2.6f, 1.2f),
+				"server_rack" => (new Color(0.4f, 0.65f, 1f), 1.1f, 1f),
+				_ => (Colors.Black, 0f, 0f),
+			};
+			if (r <= 0) continue;
+			Pool(p.At.X + p.Kind.W / 2f, p.At.Y + p.Kind.H / 2f + at - 0.5f, r, glow, [0.16f, 0.07f]);
+		}
+		foreach (var t in def.Terminals) Pool(t.At.X + 0.5f, t.At.Y + 1f, 1.3f, new Color(0.4f, 1f, 0.55f), [0.16f, 0.07f]);
 
 		// Where the floor meets a back wall (north or west of it), and under furniture: painted shade.
 		for (var y = 0; y < f.H; y++)
@@ -160,6 +183,22 @@ public static class Paint
 			for (var py = p.At.Y * LightRes - 2; py < (p.At.Y + p.Kind.H) * LightRes + 4; py++)
 				for (var px = p.At.X * LightRes - 2; px < (p.At.X + p.Kind.W) * LightRes + 4; px++)
 					if (px >= 0 && py >= 0 && px < w && py < h) light[py * w + px] *= 0.82f;
+		}
+
+		void Pool(float x, float y, float radius, Color col, float[] rings)
+		{
+			var cx = x * LightRes;
+			var cy = y * LightRes;
+			var rad = radius * LightRes;
+			var room = roomOf[Math.Clamp((int)y, 0, f.H - 1) * f.W + Math.Clamp((int)x, 0, f.W - 1)];
+			for (var py = (int)(cy - rad); py <= (int)(cy + rad); py++)
+				for (var px = (int)(cx - rad); px <= (int)(cx + rad); px++)
+				{
+					if (px < 0 || py < 0 || px >= w || py >= h || roomOf[(py / LightRes) * f.W + px / LightRes] != room) continue;
+					var d = MathF.Sqrt((px + 0.5f - cx) * (px + 0.5f - cx) + (py + 0.5f - cy) * (py + 0.5f - cy)) / rad;
+					if (d >= 1f) continue;
+					light[py * w + px] += col * rings[d < 0.5f ? 0 : 1];
+				}
 		}
 
 		var img = Image.CreateEmpty(w, h, false, Image.Format.Rgb8);
@@ -235,7 +274,7 @@ public static class Paint
 		/** 1 on a pattern line: about one pixel wide in the iso view (two across, one down). */
 		float lines(vec2 p, float period) {
 			vec2 f = fract(p / period) * period;
-			vec2 w = vec2(1.0 / 24.0);
+			vec2 w = vec2(1.0 / 32.0);
 			return max(step(f.x, w.x), step(f.y, w.y));
 		}
 		void fragment() {
@@ -247,11 +286,11 @@ public static class Paint
 				vec3 c = base;
 				if (kind > 0 && wnrm.y > 0.6) {
 					vec2 p = wpos.xz;
-					if (kind == 1) c *= 1.0 - lines(p, 2.0) * 0.12 - step(0.5, mod(floor(p.x / 2.0) + floor(p.y / 2.0), 2.0)) * 0.035;  // stone slabs
-					else if (kind == 2) c *= 1.0 - lines(p, 0.5) * 0.1;                                                                 // tile
-					else if (kind == 3) c *= 1.0 - lines(p, 3.0) * 0.08;                                                                // concrete joints
-					else if (kind == 4) c *= 1.0 - step(0.5, mod(floor(p.x) + floor(p.y), 2.0)) * 0.05;                                  // carpet squares
-					else if (kind == 5) c *= 1.0 - step(fract(p.x * 4.0), 0.25) * 0.18;                                                  // grate
+					// Quiet patterns: a seam every couple of metres, nothing busier.
+					if (kind == 1) c *= 1.0 - lines(p, 2.0) * 0.07;          // stone slabs
+					else if (kind == 2) c *= 1.0 - lines(p, 1.0) * 0.06;     // tile
+					else if (kind == 3) c *= 1.0 - lines(p, 3.0) * 0.05;     // concrete joints
+					else if (kind == 5) c *= 1.0 - step(fract(p.x * 2.0), 0.25) * 0.1;  // grate
 				}
 				if (wall > 0.0 && wnrm.y < 0.6 && wnrm.y > -0.6) {
 					// A wainscot in the area's colour, a rail, and the skirting.
