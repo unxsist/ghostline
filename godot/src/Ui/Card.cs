@@ -7,7 +7,7 @@ namespace Ghostline.Ui;
 
 /**
  * A full-screen card: a big title that glitches in, then lines typed out on black (the briefing,
- * your death, the reset, the demo's end). Any key finishes the typing, then closes it.
+ * your death, the reset, the demo's end). One key closes it; a card can also close itself.
  */
 public partial class Card : Control
 {
@@ -22,7 +22,8 @@ public partial class Card : Control
 	Vector2 _shadeSize;
 	int _textScale = 1;
 	string[] _lines = [];
-	const double Cps = 45;
+	double _auto;
+	const double Cps = 120;
 
 	public Card()
 	{
@@ -40,8 +41,10 @@ public partial class Card : Control
 		Resized += Layout;
 	}
 
-	public void Show(string title, IEnumerable<string> lines, Action done, string prompt = "press any key")
+	/** `auto` > 0 closes it on its own after that many seconds (a key still closes it sooner). */
+	public void Show(string title, IEnumerable<string> lines, Action done, string prompt = "press any key", double auto = 0)
 	{
+		_auto = auto;
 		_title.Text = title;
 		var t = title.Trim();
 		(_title.Color, _title.SplitA, _title.SplitB) = t switch
@@ -118,6 +121,11 @@ public partial class Card : Control
 	{
 		if (!Visible) return;
 		_t += delta;
+		if (_auto > 0 && _t >= _auto)
+		{
+			Close();
+			return;
+		}
 		var shown = (int)(_t * Cps);
 		_text.VisibleCharacters = shown;
 		var sz = Size;
@@ -165,7 +173,7 @@ public partial class Card : Control
 		Skin.Rect(ci, rx, ty, rw, 1, Skin.A(_title.Color, 0.25f));
 		Skin.Rect(ci, rx + rw / 2 - 8, ty, 16, 1, Skin.A(_title.Color, 0.8f));
 
-		if (_text.VisibleCharacters >= _chars && _chars >= 0)
+		if (_auto <= 0 && _text.VisibleCharacters >= _chars && _chars >= 0)
 		{
 			var a = 0.55f + 0.45f * MathF.Sin(now * 4f);
 			var lw = Skin.Width(PixelFont.Regular, _prompt) + 10;
@@ -180,12 +188,12 @@ public partial class Card : Control
 	{
 		if (!Visible || !e.IsPressed() || e.IsEcho() || e is InputEventMouseMotion or InputEventJoypadMotion) return;
 		GetViewport().SetInputAsHandled();
-		if (Time.GetTicksMsec() / 1000.0 - _openedAt < 0.35) return;
-		if (_text.VisibleCharacters < _chars)
-		{
-			_t = _chars / Cps + 0.01;
-			return;
-		}
+		if (Time.GetTicksMsec() / 1000.0 - _openedAt < 0.25) return;
+		Close();
+	}
+
+	void Close()
+	{
 		Visible = false;
 		var cb = _done;
 		_done = null;
