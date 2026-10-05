@@ -128,6 +128,25 @@ public class FloorTests
 		Assert.Equal(192, Dirs.Atan2Brads(5, 0));
 		Assert.Equal(32, Dirs.Atan2Brads(-5, 5));
 	}
+
+	[Fact]
+	public void TrigIsIntegerAndPointsTheRightWay()
+	{
+		Assert.Equal(256, Dirs.Cos(0));
+		Assert.Equal(0, Dirs.Sin(0));
+		Assert.Equal(256, Dirs.Sin(64));
+		Assert.Equal(-256, Dirs.Cos(128));
+		Assert.Equal((0, -29), Dirs.Step(64, 29));  // north is -y
+		Assert.Equal((0, 29), Dirs.Step(192, 29));
+		Assert.Equal((-29, 0), Dirs.Step(128, 29));
+		Assert.Equal((21, -21), Dirs.Step(32, 29));
+		for (var b = 0; b < 256; b++)
+		{
+			var len2 = Dirs.Cos(b) * Dirs.Cos(b) + Dirs.Sin(b) * Dirs.Sin(b);
+			Assert.InRange(len2, 255 * 255, 257 * 257);
+			Assert.True(Dirs.AngleDiff(Dirs.Atan2Brads(-Dirs.Sin(b), Dirs.Cos(b)), b) <= 1, $"atan2 of the step at {b}");
+		}
+	}
 }
 
 static class Repo
