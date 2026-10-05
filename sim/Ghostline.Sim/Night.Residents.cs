@@ -40,12 +40,15 @@ public sealed partial class Night
 		{
 			Activity.Leave => World.Opening.AgentSpawn,
 			Activity.Talk when blk.With >= 0 => TalkSpot(a, blk),
-			Activity.Patrol when blk.Route.Length > 0 => RandomCell(a, blk.Route[0]),
+			Activity.Patrol when blk.Route.Length > 0 => StopCell(a, blk.Route[0]),
 			Activity.Wander or Activity.Clean or Activity.Smoke => RandomCell(a, blk.Room),
 			_ => UseSpot(a, blk.Do, blk.Room),
 		};
 		WalkTo(a, goal);
 	}
+
+	/** Where a patrol stop sends a resident: its fixed cell, or anywhere in its room. */
+	Cell StopCell(Agent a, RouteStop s) => s.At ?? RandomCell(a, s.Room);
 
 	Cell RandomCell(Agent a, int room)
 	{
@@ -207,7 +210,7 @@ public sealed partial class Night
 				if (a.Timer == 0) a.Timer = 3 * TPS + Rng.Range(_seed, a.Index, PurposeWait, a.Draws++, 4 * TPS);
 				if (--a.Timer > 0) break;
 				a.RouteAt = (a.RouteAt + 1) % blk.Route.Length;
-				WalkTo(a, RandomCell(a, blk.Route[a.RouteAt]));
+				WalkTo(a, StopCell(a, blk.Route[a.RouteAt]));
 				break;
 			case Activity.Wander or Activity.Clean or Activity.Smoke:
 				a.Pose = a.Act == Activity.Clean ? Pose.Use : Pose.Idle;

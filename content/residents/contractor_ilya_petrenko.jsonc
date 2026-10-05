@@ -1,0 +1,48 @@
+// Ilya Petrenko: Halcyon Executive Protection, walks the open office and its two doors to the ring.
+// Armed, will 40. Sleeps in the open office on contract nights and bills it as standby.
+{
+  "id": "contractor_ilya_petrenko",
+  "name": "Ilya Petrenko",
+  "role": "security",
+  "title": "Protection Officer, Halcyon Executive Protection",
+  "implant": true,
+  "will": 40,
+  "armed": true,
+  "look": { "skin": 0, "hair": 1, "hair_color": 5, "outfit": 2, "accent": 1, "build": 0 },
+  "start": "security",
+  "schedule": [
+    { "at": "22:00", "room": "security", "do": "wander" },
+    { "at": "22:10", "room": "open_office", "do": "patrol", "route": ["open_office", [25, 29], "open_office", [36, 29]] },
+    { "at": "01:10", "room": "break_room", "do": "coffee" },
+    { "at": "01:35", "room": "open_office", "do": "patrol", "route": ["open_office", [25, 29], "open_office", [36, 29]] },
+    { "at": "04:00", "room": "open_office", "do": "sleep" },
+    { "at": "04:20", "room": "open_office", "do": "patrol", "route": ["open_office", [25, 29], "open_office", [36, 29]] }
+  ],
+  "barks": {
+    "idle": [
+      "Forty desks, forty chairs, one intern. I counted twice.",
+      "Open-plan office. Open to what, exactly?",
+      "The printer keeps printing at nobody. I've asked it to stop."
+    ],
+    "gap": [
+      "I was walking a line. Now I'm standing in a different one.",
+      "Somebody borrowed my legs. Return them with a full tank."
+    ],
+    "suspicious": [
+      "Office is closed. You're not.",
+      "Back up. Back up. Thank you."
+    ],
+    "deflect": [
+      "Contract security. Don't mind me.",
+      "Walking the grid. Carry on."
+    ],
+    "alarm": [
+      "Gunfire! Everyone away from the windows!",
+      "Halcyon, office post: contact! Coming to you!"
+    ]
+  },
+  "thoughts": [
+    { "text": "Halcyon handbook, page one: 'You were never here.' Page two is the invoice." }
+  ],
+  "secret": "He sleeps in the open office on contract nights and bills it as 'standby'."
+}

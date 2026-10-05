@@ -19,7 +19,7 @@ public class SimTests
 	public void TheContentLoads()
 	{
 		var w = World.Value;
-		Assert.Equal(10, w.Residents.Length);
+		Assert.Equal(15, w.Residents.Length);
 		Assert.Contains(w.Terminals, t => t.Id == "term_security_cctv");
 		foreach (var d in w.Doors) Assert.NotNull(w.Fact(d.Code));
 	}

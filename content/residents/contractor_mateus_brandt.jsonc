@@ -1,0 +1,48 @@
+// Mateus Brandt: Halcyon Executive Protection, walks the north half of the atrium ring and the bridge.
+// Armed, will 40. Took the bridge because nobody else wanted it; he doesn't like heights.
+{
+  "id": "contractor_mateus_brandt",
+  "name": "Mateus Brandt",
+  "role": "security",
+  "title": "Protection Officer, Halcyon Executive Protection",
+  "implant": true,
+  "will": 40,
+  "armed": true,
+  "look": { "skin": 1, "hair": 0, "hair_color": 1, "outfit": 2, "accent": 3, "build": 2 },
+  "start": "security",
+  "schedule": [
+    { "at": "22:00", "room": "security", "do": "wander" },
+    { "at": "22:15", "room": "ring", "do": "patrol", "route": [[31, 17], [45, 17], [46, 9], [30, 9], [16, 9], [16, 17]] },
+    { "at": "00:50", "room": "break_room", "do": "coffee" },
+    { "at": "01:15", "room": "ring", "do": "patrol", "route": [[31, 17], [45, 17], [46, 9], [30, 9], [16, 9], [16, 17]] },
+    { "at": "03:40", "room": "stairwell", "do": "wander" },
+    { "at": "04:05", "room": "ring", "do": "patrol", "route": [[31, 17], [45, 17], [46, 9], [30, 9], [16, 9], [16, 17]] }
+  ],
+  "barks": {
+    "idle": [
+      "Bridge, ring, bridge, ring. The view's the only thing up here that isn't locked.",
+      "Two hundred birds upstairs and me on a glass bridge.",
+      "Glass floor. Glass rail. Glass everything. Who signs off on that?"
+    ],
+    "gap": [
+      "I was on the bridge. I'm not on the bridge. The bridge didn't move.",
+      "Lost a minute. Don't bill it. Do bill it."
+    ],
+    "suspicious": [
+      "Hey. You. Floor's closed tonight.",
+      "Turn around. Slowly. It's been a long contract."
+    ],
+    "deflect": [
+      "Contracted patrol. Nothing to see.",
+      "Keep it moving, please."
+    ],
+    "alarm": [
+      "Contact on the ring! Weapons out!",
+      "Shooter! Get behind something! Not the glass!"
+    ]
+  },
+  "thoughts": [
+    { "text": "Briefing called it a dead floor tonight. Nobody up, nobody down. Then they handed me a gun for it." }
+  ],
+  "secret": "He is afraid of heights and took the bridge post because nobody else would."
+}

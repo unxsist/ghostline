@@ -1,0 +1,57 @@
+// Saskia Lund: detail lead, Halcyon Executive Protection, hired by Sorensen-Vale for the gala to keep
+// Floor 99 closed. Posted at the Security door all night. Armed, will 40 (a clean hop), and her card
+// opens Security and Server: the loud way in. Vasko kept the detail in the security office over 22:03.
+{
+  "id": "contractor_saskia_lund",
+  "name": "Saskia Lund",
+  "role": "security",
+  "title": "Detail Lead, Halcyon Executive Protection",
+  "implant": true,
+  "will": 40,
+  "armed": true,
+  "look": { "skin": 2, "hair": 2, "hair_color": 5, "outfit": 2, "accent": 5, "build": 1 },
+  "start": "security",
+  "schedule": [
+    { "at": "22:00", "room": "security", "do": "wander" },
+    { "at": "22:06", "room": "ring", "do": "patrol", "route": [[47, 22], [47, 24]] },
+    { "at": "00:20", "room": "break_room", "do": "coffee" },
+    { "at": "00:45", "room": "ring", "do": "patrol", "route": [[47, 22], [47, 24]] },
+    { "at": "03:00", "room": "security", "do": "guard" },
+    { "at": "03:30", "room": "ring", "do": "patrol", "route": [[47, 22], [47, 24]] }
+  ],
+  "barks": {
+    "idle": [
+      "Door's locked, door's watched, door's billed. That's the job.",
+      "Client wants ninety-nine quiet. Quiet is a deliverable.",
+      "Halcyon, post one. Nothing to report. Reporting it anyway."
+    ],
+    "gap": [
+      "I've lost time on a billable night. Somebody's paying for that.",
+      "Where was I posted? I was posted. I'm sure I was posted."
+    ],
+    "suspicious": [
+      "That's far enough. Halcyon. Hands where I can see them.",
+      "You're not on my list, and my list is short."
+    ],
+    "deflect": [
+      "Contracted security. Keep walking.",
+      "Client business. Not yours."
+    ],
+    "alarm": [
+      "Halcyon, all posts: shots on ninety-nine. Weapons out.",
+      "Contact! Everybody down and stay down!"
+    ]
+  },
+  "thoughts": [
+    { "text": "Chief Vasko held our briefing in her office with the door shut, then left at five past for a cart. Said stay put till she called. She called at six. I don't ask. Asking isn't on the invoice.", "after": "22:05" },
+    { "text": "Vale's office booked five of us for a floor nobody's allowed on. You don't hire five to guard an empty floor. You hire five to keep it empty." }
+  ],
+  "messages": [
+    {
+      "from": "Halcyon Dispatch",
+      "subject": "Post orders: Sorensen-Vale, Floor 99",
+      "body": "Floor 99 is closed to guests. Post 1 (Lund): Security door. Your cards open Security and Server for the night. Weapons holstered unless fired upon. Do not engage guests. Do not look at guests. Bill in fifteen-minute increments. -- HEP"
+    }
+  ],
+  "secret": "She is billing the client for six officers. There are five."
+}
