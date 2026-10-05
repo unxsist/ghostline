@@ -248,6 +248,45 @@ public static class Shaders
 		}
 		""";
 
+	/**
+	 * Port Ossian from the 99th floor: straight down past the walls, the city at night, scaled as
+	 * if very far: dark blocks, sodium-lit streets, cars crawling along them, neon, the harbour.
+	 */
+	static readonly string CityCode = $$"""
+		shader_type spatial;
+		render_mode specular_disabled, fog_disabled;
+		{{Common}}
+		uniform float lightning = 0.0;
+		varying vec3 wpos;
+		void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+		void fragment() {
+			vec2 p = floor(wpos.xz * 32.0) / 32.0 * 5.0;
+			vec2 block = floor(p / 3.0);
+			vec2 f = fract(p / 3.0);
+			float street = max(step(f.x, 0.08), step(f.y, 0.08));
+			float avenue = max(step(fract(p.x / 12.0), 0.025), step(fract(p.y / 12.0), 0.025));
+			float water = step(0.62, vnoise(block * 0.07 + 3.0)) * step(vnoise(block * 0.11), 0.7);
+			vec3 c = vec3(0.012, 0.014, 0.025);
+			// rooftops: dark, with lit windows and the odd neon sign
+			float lit = step(0.9, hash21(floor(p * 2.0) + block)) * (1.0 - street);
+			c += mix(vec3(1.0, 0.65, 0.3), vec3(0.6, 0.85, 1.0), hash21(block)) * lit * 0.35;
+			c += mix(vec3(1.0, 0.2, 0.7), vec3(0.2, 1.0, 0.9), hash21(block + 7.0)) * step(0.97, hash21(block * 3.1)) * (1.0 - street) * step(0.6, f.x) * 0.9;
+			// streets glow sodium; avenues brighter; cars crawl
+			c = mix(c, vec3(0.75, 0.42, 0.14) * 0.22, street);
+			c = mix(c, vec3(1.0, 0.6, 0.25) * 0.55, avenue);
+			float car = step(0.92, hash21(vec2(floor(p.x * 4.0 + TIME * 3.0), floor(p.y)))) * step(fract(p.y / 12.0), 0.025);
+			car += step(0.92, hash21(vec2(floor(p.y * 4.0 - TIME * 2.5), floor(p.x)))) * step(fract(p.x / 12.0), 0.025);
+			c += vec3(1.0, 0.95, 0.85) * car;
+			// the harbour: black water with light smeared across it
+			c = mix(c, vec3(0.01, 0.02, 0.04) + vec3(0.6, 0.4, 0.2) * step(0.9, hash21(floor(p * vec2(1.0, 6.0)) + floor(TIME))) * 0.2, water);
+			c += vec3(0.3, 0.35, 0.5) * lightning * 0.25;
+			// ninety-nine floors of rain and haze between us and it
+			c = mix(c, vec3(0.015, 0.02, 0.04), 0.6);
+			ALBEDO = vec3(0.0);
+			EMISSION = c * 0.7;
+		}
+		""";
+
 	/** Far down the atrium: the Warrens' light, warm and alive, coming up through the haze. */
 	static readonly string DepthsCode = $$"""
 		shader_type spatial;
@@ -295,6 +334,7 @@ public static class Shaders
 		uniform float mesh_mode = 0.0;
 		uniform float glitch = 0.0;
 		uniform float footage = 0.0;
+		uniform float hurt = 0.0;
 		uniform float levels = 28.0;
 		void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
 		float lin(vec2 uv, mat4 inv) {
@@ -335,9 +375,14 @@ public static class Shaders
 			// Grade: cool the shadows, warm the lights.
 			float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
 			c = mix(c * vec3(0.85, 0.95, 1.15), c * vec3(1.08, 1.0, 0.9), smoothstep(0.05, 0.6, l));
-			// Vignette.
+			// Vignette, and red bleeding in from the edges when you're hit.
 			vec2 q = SCREEN_UV - 0.5;
 			c *= 1.0 - dot(q, q) * 0.9;
+			if (hurt > 0.0) {
+				float edge2 = smoothstep(0.05, 0.35, dot(q, q));
+				c = mix(c, vec3(0.9, 0.05, 0.08) * (0.4 + 0.6 * dot(c, vec3(0.33))), clamp(hurt * edge2 * 1.6, 0.0, 0.85));
+				c += vec3(1.0, 0.9, 0.8) * max(hurt - 0.85, 0.0) * 3.0;
+			}
 
 			if (mesh_mode > 0.0) {
 				float ml = dot(col, vec3(0.3, 0.55, 0.15));
@@ -436,6 +481,7 @@ public static class Shaders
 	}
 
 	public static ShaderMaterial Skyline() => new() { Shader = Get("skyline", SkylineCode) };
+	public static ShaderMaterial City() => new() { Shader = Get("city", CityCode) };
 	public static ShaderMaterial Depths() => new() { Shader = Get("depths", DepthsCode) };
 	public static ShaderMaterial Rim() => new() { Shader = Get("rim", RimCode) };
 	public static ShaderMaterial Post() => new() { Shader = Get("post", PostCode), RenderPriority = -100 };

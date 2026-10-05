@@ -20,6 +20,10 @@ public partial class Marks : MeshInstance3D
 	public List<HopTarget> Targets = [];
 	public int Selected = -1;
 	readonly List<(Vector3 At, float Radius, float Age)> _rings = [];
+	readonly List<(Vector3 From, Vector3 To, Color Col, float Dur, float Age)> _beams = [];
+
+	/** A streak of light along a line: a tracer, or your mind jumping from one head to the next. */
+	public void Beam(Vector3 from, Vector3 to, Color col, float duration) => _beams.Add((from, to, col, duration, 0));
 	float _t;
 
 	public Marks()
@@ -79,6 +83,29 @@ public partial class Marks : MeshInstance3D
 			_rings[i] = (at, radius, age);
 			var k = age / 1.3f;
 			Circle(lines, at + new Vector3(0, 0.05f, 0), radius * (0.2f + 0.8f * k), new Color(1f, 0.85f, 0.55f, 1f - k), 40);
+		}
+
+		for (var i = _beams.Count - 1; i >= 0; i--)
+		{
+			var (from, to, col, dur, age) = _beams[i];
+			age += (float)delta;
+			if (age > dur * 1.6f) { _beams.RemoveAt(i); continue; }
+			_beams[i] = (from, to, col, dur, age);
+			var head = Math.Min(1f, age / dur);
+			var tail = Math.Max(0f, (age - dur * 0.6f) / dur);
+			const int segs = 24;
+			for (var s = 0; s < segs; s++)
+			{
+				var k0 = (float)s / segs;
+				var k1 = (float)(s + 1) / segs;
+				if (k1 < tail || k0 > head) continue;
+				var arc0 = MathF.Sin(MathF.PI * k0) * 0.5f;
+				var arc1 = MathF.Sin(MathF.PI * k1) * 0.5f;
+				var bright = 1f - Math.Clamp((head - k1) * 2f, 0f, 0.7f);
+				lines.Add((from.Lerp(to, k0) + new Vector3(0, arc0, 0), new Color(col * 2.5f, bright)));
+				lines.Add((from.Lerp(to, k1) + new Vector3(0, arc1, 0), new Color(col * 2.5f, bright)));
+			}
+			if (head < 1f) Node(tris, from.Lerp(to, head) + new Vector3(0, MathF.Sin(MathF.PI * head) * 0.5f, 0), 0.12f, col, 1f);
 		}
 
 		if (Aiming)

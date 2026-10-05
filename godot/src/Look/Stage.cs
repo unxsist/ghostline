@@ -121,6 +121,7 @@ public partial class Stage : Node3D
 		var glass = new MeshBuilder();
 		var frames = new MeshBuilder();
 		var stairs = new MeshBuilder();
+		var windows = new MeshBuilder();
 		for (var y = 0; y < f.H; y++)
 			for (var x = 0; x < f.W; x++)
 			{
@@ -137,7 +138,7 @@ public partial class Stage : Node3D
 						walls.Box("cut", new(x, 2.2f, y), new(x + 1, WallH, y + 1), Colors.White, top: Colors.White);
 						frames.Box("metal", new(x, 0.7f, y + 0.4f), new(x + 0.08f, 2.2f, y + 0.6f), Props3D.DarkSteel);
 						frames.Box("metal", new(x + 0.92f, 0.7f, y + 0.4f), new(x + 1, 2.2f, y + 0.6f), Props3D.DarkSteel);
-						glass.Box("glass", new(x + 0.08f, 0.7f, y + 0.47f), new(x + 0.92f, 2.2f, y + 0.53f), Colors.White);
+						windows.Box("window", new(x + 0.08f, 0.7f, y + 0.47f), new(x + 0.92f, 2.2f, y + 0.53f), Colors.White);
 						break;
 					case Tile.Elevator:
 						walls.Box("cut", new(x, 0, y), new(x + 1, WallH, y + 1), new Color(0.55f, 0.55f, 0.6f), top: Colors.White);
@@ -208,6 +209,9 @@ public partial class Stage : Node3D
 		Add(frames);
 		Add(stairs);
 		Add(glass, k => Mat(k), GeometryInstance3D.ShadowCastingSetting.Off);
+		// The windows show Port Ossian in the rain (and let the moon through).
+		_skyline = Shaders.Skyline();
+		Add(windows, _ => _skyline, GeometryInstance3D.ShadowCastingSetting.Off);
 	}
 
 	static bool Near(Ghostline.Sim.Floor f, Cell c, Tile t)
@@ -526,17 +530,48 @@ public partial class Stage : Node3D
 			Position = new Vector3(fl.W / 2f, 1.5f, fl.H / 2f), Size = new Vector3(fl.W, 3f, fl.H), Shape = RenderingServer.FogVolumeShape.Box,
 			Material = new FogMaterial { Density = 0.005f, Albedo = new Color(0.6f, 0.68f, 0.85f), EdgeFade = 0.1f },
 		});
-		var f = _def.Floor;
-		_skyline = Shaders.Skyline();
-		var sky = new MeshInstance3D
+		// Straight down past the outer walls: the city, ninety-nine floors below.
+		_city = Shaders.City();
+		AddChild(new MeshInstance3D
 		{
-			Mesh = new QuadMesh { Size = new Vector2(f.W + 80, 90) },
-			MaterialOverride = _skyline,
-			Position = new Vector3(f.W / 2f, -25, -4f),
-			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-		};
-		AddChild(sky);
+			Mesh = new PlaneMesh { Size = new Vector2(600, 600) }, MaterialOverride = _city,
+			Position = new Vector3(fl.W / 2f, -140, fl.H / 2f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+		});
+		// The tower's outer skin just below us, so the floor reads as a slab hung over the drop.
+		var skin = new MeshBuilder();
+		var dark = new Color(0.05f, 0.055f, 0.07f);
+		skin.Box("solid", new(-0.3f, -6f, -0.3f), new(fl.W + 0.3f, 0f, 0f), dark);
+		skin.Box("solid", new(-0.3f, -6f, fl.H), new(fl.W + 0.3f, 0f, fl.H + 0.3f), dark);
+		skin.Box("solid", new(-0.3f, -6f, 0f), new(0f, 0f, fl.H), dark);
+		skin.Box("solid", new(fl.W, -6f, 0f), new(fl.W + 0.3f, 0f, fl.H), dark);
+		for (var x = 1; x < fl.W; x += 4)
+		{
+			skin.Box("emit", new(x, -4.2f, fl.H + 0.3f), new(x + 1.2f, -3.2f, fl.H + 0.32f), new Color(1f, 0.7f, 0.4f) * (x % 3 == 0 ? 1 : 0.3f));
+			skin.Box("emit", new(fl.W + 0.3f, -4.2f, x % fl.H), new(fl.W + 0.32f, -3.2f, x % fl.H + 1.2f), new Color(0.5f, 0.8f, 1f) * (x % 5 == 0 ? 1 : 0.25f));
+		}
+		Add(skin, k => k == "emit" ? Shaders.Emit(1.5f) : Mat(k), GeometryInstance3D.ShadowCastingSetting.Off);
+		// Rain, falling past the walls on every side.
+		var rainMat = Shaders.Dust();
+		foreach (var (pos, ext) in new[]
+		{
+			(new Vector3(fl.W / 2f, -8, -6), new Vector3(fl.W / 2f + 8, 14, 5)), (new Vector3(fl.W / 2f, -8, fl.H + 6), new Vector3(fl.W / 2f + 8, 14, 5)),
+			(new Vector3(-6, -8, fl.H / 2f), new Vector3(5, 14, fl.H / 2f)), (new Vector3(fl.W + 6, -8, fl.H / 2f), new Vector3(5, 14, fl.H / 2f)),
+		})
+			AddChild(new GpuParticles3D
+			{
+				Amount = 500, Lifetime = 1.6f, Preprocess = 2, Position = pos, VisibilityAabb = new Aabb(-ext * 2, ext * 4),
+				ProcessMaterial = new ParticleProcessMaterial
+				{
+					EmissionShape = ParticleProcessMaterial.EmissionShapeEnum.Box, EmissionBoxExtents = ext,
+					Direction = new Vector3(0.15f, -1, 0.1f), Spread = 2, InitialVelocityMin = 16, InitialVelocityMax = 20, Gravity = Vector3.Zero,
+					Color = new Color(0.45f, 0.55f, 0.75f),
+				},
+				DrawPass1 = new BoxMesh { Size = new Vector3(0.025f, 0.55f, 0.025f), Material = rainMat },
+				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+			});
 	}
+
+	ShaderMaterial _city = null!;
 
 	// ------------------------------------------------------------------ per frame
 
@@ -576,9 +611,18 @@ public partial class Stage : Node3D
 		_moon.LightEnergy = 0.9f + k * 6f;
 		foreach (var fl in _flicker) fl.LightEnergy = GD.Randf() < 0.08f ? 4f : 30f;
 		_skyline.SetShaderParameter("lightning", k);
+		_city.SetShaderParameter("lightning", k);
 	}
 
 	public event Action? Flashed;
+
+	/** Low quality: keep shadows on only the first few lights. */
+	public void ShadowsOnly(int keep)
+	{
+		var i = 0;
+		foreach (var c in GetChildren())
+			if (c is Light3D l && l is not DirectionalLight3D && l.ShadowEnabled && i++ >= keep) l.ShadowEnabled = false;
+	}
 
 	static readonly Dictionary<bool, ShaderMaterial> Leds = [];
 

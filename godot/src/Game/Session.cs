@@ -34,6 +34,7 @@ public partial class Session : Node
 	int _footFrame;
 	int _footHold;
 	bool _shotSeen;
+	Vector3 _eyes3;
 
 	public override void _Ready()
 	{
@@ -68,16 +69,25 @@ public partial class Session : Node
 		if (Main.Args.TryGetValue("place", out var place) && place.Split(',') is [var px, var py])
 			_night.DebugPlaceHost(new Ghostline.Core.Cell(int.Parse(px), int.Parse(py)));
 		if (Main.Args.ContainsKey("skip-title")) _state = State.Play;
-		else
-		{
-			_hud.SetWorldUiVisible(false);
-			_hud.Card.Show("GHOSTLINE", ["[i]You have no body. You have until dawn.[/i]", "an early demo"], () =>
-			{
-				_hud.SetWorldUiVisible(true);
-				_state = State.Play;
-				_commsAt = 0.5;
-			}, "press any key to begin");
-		}
+		else ShowTitle();
+	}
+
+	/** The title, over the tower turning slowly in the rain. */
+	void ShowTitle()
+	{
+		_state = State.Title;
+		_view.Attract(true);
+		_hud.SetWorldUiVisible(false);
+		_hud.Card.Show("GHOSTLINE", ["[i]You have no body. You have until dawn.[/i]", "an early demo"], BeginNight, "press any key to begin");
+	}
+
+	void BeginNight()
+	{
+		_view.Attract(false);
+		_hud.SetWorldUiVisible(true);
+		_state = State.Play;
+		_commsAt = 0.5;
+		_sfx.Play("card", -6);
 	}
 
 	/** Captures: put you in a resident at a cell, right now (no rules). */
@@ -98,9 +108,26 @@ public partial class Session : Node
 		_shotSeen = _meta.Loop > 1;
 		_state = State.Play;
 		GD.Print($"[loop] {_meta.Loop} starts; knows {_meta.Known.Count} facts");
-		// Loop 2+: the night opens at 22:03, the AI already talking.
+		// Loop 2+: the night opens at 22:03, the AI already talking, and it catches you again.
 		Dispatch(_night.Step([]));
+		if (_meta.Loop > 1) Caught();
 	}
+
+	/** The AI catches your mind as you die: the world drops into the mesh, and you're carried into the nearest head. */
+	void Caught()
+	{
+		_view.FocusOverride = null;
+		_view.Zoom(1f);
+		var body = _night.Agents[_night.BodyIndex];
+		_view.MeshPulse(1.6f);
+		_view.Glitch(1.2f);
+		if (_night.Host is { } h) _view.Overlay.Beam(WorldView.At3(body, 0.4f), WorldView.At3(h, 1.6f), new Color(0.35f, 1f, 1f), 1.1f);
+		_sfx.Play("hop", -2, 0.7f);
+	}
+
+	Vector3 EyesNow() => _night.Ghost.Kind == HostKind.Camera
+		? new Vector3(_def.Cameras[_night.Ghost.Index].At.X + 0.5f, 2.35f, _def.Cameras[_night.Ghost.Index].At.Y + 0.5f)
+		: _night.Host is { } h ? WorldView.At3(h, 1.6f) : Vector3.Zero;
 
 	public override void _Process(double delta)
 	{
@@ -111,6 +138,7 @@ public partial class Session : Node
 			case State.Play when !modal:
 				Comms(dt);
 				Run(dt);
+				FrameTheShot();
 				break;
 			case State.Skip when !modal:
 				for (var i = 0; i < 90 && _state == State.Skip; i++) StepOnce();
@@ -126,6 +154,7 @@ public partial class Session : Node
 		_view.Sync(dt, _state == State.Aim);
 		_hud.Sync(_night, _view, dt);
 		Hints();
+		_eyes3 = EyesNow();
 	}
 
 	/** The fixed-step loop: input becomes commands, commands go into the next tick. */
@@ -438,6 +467,26 @@ public partial class Session : Node
 
 	// ------------------------------------------------------------------ the opening's comms
 
+	/** Loop 1, 22:02: the masked guest steps onto the bridge; the camera opens up to show you both. */
+	void FrameTheShot()
+	{
+		if (_night.Phase != Phase.Opening || _meta.Loop > 1)
+		{
+			if (_view.FocusOverride != null && _night.Phase == Phase.Night && _hud.Card.Visible == false && Engine.TimeScale >= 1)
+			{
+				_view.FocusOverride = null;
+				_view.Zoom(1f);
+			}
+			return;
+		}
+		var shooter = _night.Agents[_night.ShooterIndex];
+		if (shooter.Mode == Mode.Gone) return;
+		var body = _night.Agents[_night.BodyIndex];
+		_view.FocusOverride = WorldView.At3(body, 0).Lerp(WorldView.At3(shooter, 0), 0.5f);
+		var gap = WorldView.At3(body, 0).DistanceTo(WorldView.At3(shooter, 0));
+		_view.Zoom(Math.Clamp(9f / Math.Max(gap, 1f), 0.55f, 1f));
+	}
+
 	void Comms(double dt)
 	{
 		if (_meta.Loop > 1 || _night.Phase != Phase.Opening) return;
@@ -472,6 +521,7 @@ public partial class Session : Node
 					{
 						_sfx.Play(e.B == (int)HostKind.Camera ? "land" : "hop");
 						_view.Glitch(0.8f);
+						_view.Overlay.Beam(_eyes3, EyesNow(), new Color(0.35f, 1f, 1f), 0.35f);
 					}
 					break;
 				case EventKind.DoorOpen when e.B >= 0 && Visible(e.B):
@@ -484,12 +534,21 @@ public partial class Session : Node
 					_sfx.Play("shot");
 					var shooter = _night.Agents[e.A];
 					_view.Noise(WorldView.FromQ8(shooter.X, shooter.Y), 14);
+					_view.MuzzleFlash(WorldView.At3(shooter, 0));
+					if (e.B >= 0) _view.Overlay.Beam(WorldView.At3(shooter, 1.45f), WorldView.At3(_night.Agents[e.B], 1.3f), new Color(1f, 0.85f, 0.6f), 0.12f);
 					if (e.B == _night.BodyIndex && !_shotSeen)
 					{
+						// 22:03. Slow it down; let it land; then black.
 						_shotSeen = true;
 						_hud.Comms("");
 						Interrupt();
-						CallDeferred(MethodName.DeathCard);
+						_view.Hurt(1f);
+						Engine.TimeScale = 0.25;
+						GetTree().CreateTimer(1.8, true, false, true).Timeout += () =>
+						{
+							Engine.TimeScale = 1;
+							DeathCard();
+						};
 					}
 					break;
 				case EventKind.FactLearned when e.Text != null:
@@ -577,7 +636,7 @@ public partial class Session : Node
 	{
 		_sfx.Play("card");
 		var b = _def.Briefing;
-		_hud.Card.Show("22:03", [$"[i]{b.LastWords}[/i]", .. b.DeathCard], () => { }, "press any key");
+		_hud.Card.Show("22:03", [$"[i]{b.LastWords}[/i]", .. b.DeathCard], Caught, "press any key");
 	}
 
 	void LoopCard(int why)
@@ -617,7 +676,16 @@ public partial class Session : Node
 			return;
 		}
 		var i = Math.Min(_footFrame / 2, frames.Count - 1);
-		var mark = WorldView.CellCentre(_def.Opening.AgentMark).Lerp(WorldView.CellCentre(_def.Opening.ShooterMark), 0.5f);
+		Vector2? body = null, gunman = null;
+		foreach (var a in frames[i])
+		{
+			if (a.Index == _night.BodyIndex) body = WorldView.FromQ8(a.X, a.Y);
+			if (a.Index == _night.ShooterIndex) gunman = WorldView.FromQ8(a.X, a.Y);
+		}
+		var mark = _footHold > 0 && gunman is { } g ? g
+			: body is { } b2 && gunman is { } g2 ? b2.Lerp(g2, 0.5f)
+			: body ?? WorldView.CellCentre(_def.Opening.AgentMark);
+		if (_footHold == 1) _view.Zoom(2.6f);
 		_view.ShowFootage(frames[i], mark, i * 2);
 		var sec = _night.FootageClock[i];
 		var blink = (_footFrame / 20) % 2 == 0 ? "●" : " ";
@@ -630,6 +698,7 @@ public partial class Session : Node
 		{
 			_sfx.Play("shot", -6);
 			_hud.Flash(0.7f);
+			_view.Shake(0.6f);
 		}
 		if (_footFrame / 2 < frames.Count - 1) _footFrame++;
 		else if (++_footHold > 200) EndFootage();

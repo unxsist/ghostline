@@ -14,6 +14,7 @@ namespace Ghostline;
  *   --host <id>           step into this resident (testing)
  *   --keys <script>       for captures: "f:action[:hold],..." presses an input action at frame f
  *   --tour <dir>          for look-dev: visit the key spots and save one shot of each into dir
+ *   --shots f1,f2,...     with --shot x.png: save x_f1.png, x_f2.png... at those frames, then quit
  */
 public partial class Main : Node
 {
@@ -87,6 +88,19 @@ public partial class Capture : Node
 		{
 			if (f == _frame) Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = true, Strength = 1 });
 			if (f + hold == _frame) Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = false });
+		}
+		if (Main.Args.TryGetValue("shots", out var list))
+		{
+			var frames = System.Array.ConvertAll(list.Split(','), int.Parse);
+			if (System.Array.IndexOf(frames, _frame) >= 0)
+			{
+				var p = Main.Args["shot"].Replace(".png", $"_{_frame}.png");
+				GetViewport().GetTexture().GetImage().SavePng(p);
+				GD.Print($"[capture] {p}");
+			}
+			if (_frame < frames[^1]) return;
+			GetTree().Quit();
+			return;
 		}
 		if (_frame < _frames) return;
 		var path = Main.Args["shot"];

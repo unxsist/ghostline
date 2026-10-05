@@ -39,8 +39,22 @@ public partial class WorldView : Control
 	float _meshMode;
 	float _glitch;
 	Vector2 _offset;
+	float _zoom = 1f, _zoomGoal = 1f;
+	float _shake;
+	float _hurt;
+	float _meshHold;
+	bool _attract;
+	float _attractT;
+	Godot.Environment _env = null!;
+	Label _fps = null!;
+	double _fpsAcc;
+	int _fpsFrames;
+	double _qualityClock;
+	int _quality = 2;
 
 	public bool Replay { get; private set; }
+	/** When set, the camera frames this spot instead of your eyes (cinematic beats). */
+	public Vector3? FocusOverride;
 	public event Action? Lightning;
 
 	public override void _Ready()
@@ -63,6 +77,7 @@ public partial class WorldView : Control
 		if (Main.Args.ContainsKey("nossr")) env.SsrEnabled = false;
 		if (Main.Args.ContainsKey("noglow")) env.GlowEnabled = false;
 		if (Main.Args.ContainsKey("nofog")) env.VolumetricFogEnabled = false;
+		_env = env;
 		_root.AddChild(new WorldEnvironment { Environment = env });
 		_cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 14, Far = 300, Near = 0.05f };
 		_root.AddChild(_cam);
@@ -78,6 +93,46 @@ public partial class WorldView : Control
 		_stage.Flashed += () => Lightning?.Invoke();
 		Overlay = new Marks();
 		_root.AddChild(Overlay);
+		_fps = new Label { Visible = false, Position = new Vector2(8, 8), MouseFilter = MouseFilterEnum.Ignore };
+		_fps.AddThemeColorOverride("font_color", new Color(0.45f, 0.95f, 1f));
+		AddChild(_fps);
+	}
+
+	public override void _UnhandledInput(InputEvent e)
+	{
+		if (e is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F3 }) _fps.Visible = !_fps.Visible;
+	}
+
+	/**
+	 * Keep it smooth on whatever it runs on: measure the frame rate once things settle, and drop
+	 * the expensive effects (bounce light, reflections, then haze and AO) if it can't keep up.
+	 */
+	void Quality(double delta)
+	{
+		_fpsAcc += delta;
+		_fpsFrames++;
+		if (_fpsAcc < 1.0) return;
+		var fps = _fpsFrames / _fpsAcc;
+		_fps.Text = $"{fps:0} fps  {_port.Size.X}x{_port.Size.Y} x{_scale}  quality {_quality}";
+		_fpsAcc = 0;
+		_fpsFrames = 0;
+		_qualityClock += 1;
+		if (_qualityClock < 3 || Main.Args.ContainsKey("shot") || Main.Args.ContainsKey("tour")) return;
+		if (fps < 40 && _quality == 2)
+		{
+			_quality = 1;
+			_env.SsilEnabled = false;
+			_env.SsrEnabled = false;
+			GD.Print($"[quality] {fps:0} fps: bounce light and reflections off");
+		}
+		else if (fps < 26 && _quality == 1)
+		{
+			_quality = 0;
+			_env.VolumetricFogEnabled = false;
+			_env.SsaoEnabled = false;
+			_stage.ShadowsOnly(4);
+			GD.Print($"[quality] {fps:0} fps: haze, AO and most shadows off");
+		}
 	}
 
 	static Godot.Environment MakeEnvironment() => new()
@@ -153,7 +208,10 @@ public partial class WorldView : Control
 	/** Per frame: people to the sim's positions, the camera to your eyes, the effects to the moment. */
 	public void Sync(double delta, bool aiming)
 	{
+		var dt = (float)delta;
+		_zoom = Mathf.Lerp(_zoom, _zoomGoal, 1f - MathF.Exp(-dt * 3f));
 		Layout();
+		Quality(delta);
 		if (_night is not { } n) return;
 		if (!Replay)
 			for (var i = 0; i < n.Agents.Count; i++)
@@ -168,12 +226,25 @@ public partial class WorldView : Control
 
 		var eyes = n.Ghost.Kind == HostKind.Camera ? To3(CellCentre(n.World.Cameras[n.Ghost.Index].At))
 			: n.Host is { } h ? Q8To3(h.X, h.Y) : To3(CellCentre(n.Eyes));
-		if (!Replay) Follow(eyes, delta);
+		if (_attract)
+		{
+			// The title: a slow drift around the atrium, the tower turning under the rain.
+			_attractT += dt;
+			Yaw = 35f + MathF.Sin(_attractT * 0.06f) * 40f;
+			var c = AtriumCentre();
+			_focus = c + new Vector3(MathF.Cos(_attractT * 0.05f) * 6f, 0, MathF.Sin(_attractT * 0.07f) * 3f);
+			PlaceCamera(_focus);
+		}
+		else if (!Replay) Follow(FocusOverride ?? eyes, delta);
 
-		_meshMode = Mathf.MoveToward(_meshMode, aiming ? 1f : 0f, (float)delta * 5f);
-		_glitch = Mathf.MoveToward(_glitch, 0f, (float)delta * 2.5f);
+		_meshHold = Math.Max(0, _meshHold - dt);
+		_meshMode = Mathf.MoveToward(_meshMode, aiming || _meshHold > 0 ? 1f : 0f, dt * 5f);
+		_glitch = Mathf.MoveToward(_glitch, 0f, dt * 2.5f);
+		_hurt = Mathf.MoveToward(_hurt, 0f, dt * 1.2f);
+		_shake = Mathf.MoveToward(_shake, 0f, dt * 2f);
 		_post.SetShaderParameter("mesh_mode", _meshMode);
 		_post.SetShaderParameter("glitch", _glitch);
+		_post.SetShaderParameter("hurt", _hurt);
 		var focusScreen = _cam.UnprojectPosition(_focus + new Vector3(0, 0.9f, 0));
 		var fwd = -_cam.GlobalBasis.Z;
 		_stage.Sync(n, delta, focusScreen, _focus, new Vector3(fwd.X, 0, fwd.Z).Normalized(), 3.4f * PxPerMetre);
@@ -184,11 +255,66 @@ public partial class WorldView : Control
 	/** A jolt of mesh static (hops, purges). */
 	public void Glitch(float amount) => _glitch = Math.Max(_glitch, amount);
 
+	/** Shake the camera (a shot, a slam). */
+	public void Shake(float amount) => _shake = Math.Max(_shake, amount);
+
+	/** Bleed red at the edges (you're hit). */
+	public void Hurt(float amount) => _hurt = Math.Max(_hurt, amount);
+
+	/** Drop into the mesh for a moment (the AI catching you). */
+	public void MeshPulse(float seconds) => _meshHold = Math.Max(_meshHold, seconds);
+
+	/** 1 is normal; more is closer. */
+	public void Zoom(float z) => _zoomGoal = z;
+
+	/** The title's slow drift around the atrium. */
+	public void Attract(bool on)
+	{
+		_attract = on;
+		_attractT = 0;
+		if (!on)
+		{
+			Yaw = 35f;
+			_snap = true;
+		}
+	}
+
+	Vector3 AtriumCentre()
+	{
+		var f = _def.Floor;
+		float sx = 0, sz = 0;
+		var n = 0;
+		for (var y = 0; y < f.H; y++)
+			for (var x = 0; x < f.W; x++)
+				if (f[new Cell(x, y)] == Tile.Bridge)
+				{
+					sx += x + 0.5f;
+					sz += y + 0.5f;
+					n++;
+				}
+		return n > 0 ? new Vector3(sx / n, 0, sz / n) : new Vector3(f.W / 2f, 0, f.H / 2f);
+	}
+
+	/** A gun going off: a hard white light for a moment, and the room jumps. */
+	public void MuzzleFlash(Vector3 at)
+	{
+		var light = new OmniLight3D { Position = at + new Vector3(0, 1.4f, 0), LightColor = new Color(1f, 0.85f, 0.6f), LightEnergy = 18f, OmniRange = 9f, ShadowEnabled = true, LightVolumetricFogEnergy = 3f };
+		_root.AddChild(light);
+		var tw = light.CreateTween();
+		tw.TweenProperty(light, "light_energy", 0f, 0.18f);
+		tw.TweenCallback(Callable.From(light.QueueFree));
+		Shake(1f);
+	}
+
+	/** World pixels (the sim plane) at a height, in metres. */
+	public static Vector3 At3(Agent a, float h) => Q8To3(a.X, a.Y, h);
+
 	void Follow(Vector3 target, double delta)
 	{
-		_focus = _snap ? target : _focus.Lerp(target, 1f - MathF.Exp(-(float)delta * 5f));
+		_focus = _snap ? target : _focus.Lerp(target, 1f - MathF.Exp(-(float)delta * (FocusOverride != null ? 2.2f : 5f)));
 		_snap = false;
-		PlaceCamera(_focus);
+		var jitter = _shake > 0 ? new Vector3((GD.Randf() - 0.5f), 0, (GD.Randf() - 0.5f)) * _shake * 0.35f : Vector3.Zero;
+		PlaceCamera(_focus + jitter);
 	}
 
 	/** Point the camera at a spot, snapped to whole texels; the display carries the remainder. */
@@ -196,7 +322,7 @@ public partial class WorldView : Control
 	{
 		var basis = Basis.FromEuler(new Vector3(Mathf.DegToRad(-Pitch), Mathf.DegToRad(Yaw), 0));
 		var pos = focus + basis.Z * 40f;
-		var texel = 1f / PxPerMetre;
+		var texel = 1f / (PxPerMetre * _zoom);
 		var r = pos.Dot(basis.X);
 		var u = pos.Dot(basis.Y);
 		var rs = MathF.Round(r / texel) * texel;
@@ -216,7 +342,7 @@ public partial class WorldView : Control
 		var w = (int)MathF.Ceiling((float)real.X / _scale) + 2;
 		var h = (int)MathF.Ceiling((float)real.Y / _scale) + 2;
 		if (_port.Size.X != w || _port.Size.Y != h) _port.Size = new Vector2I(w, h);
-		_cam.Size = h / PxPerMetre;
+		_cam.Size = h / (PxPerMetre * _zoom);
 		var size = new Vector2(w, h) * _scale;
 		var origin = (new Vector2(real.X, real.Y) - size) / 2 + _offset;
 		_display.Position = origin / f;
@@ -274,6 +400,8 @@ public partial class WorldView : Control
 		Replay = on;
 		_post.SetShaderParameter("footage", on ? 1f : 0f);
 		Overlay.Visible = !on;
+		Zoom(on ? 1.7f : 1f);
+		_snap = true;
 	}
 
 	public void ShowFootage(FootageAgent[] frame, Vector2 camAtPx, long tick)
@@ -287,7 +415,9 @@ public partial class WorldView : Control
 			p.Show(Q8To3(f.X, f.Y), f.Facing, f.Pose, 1.0 / 30);
 			p.SetRim(false, false);
 		}
-		_focus = To3(camAtPx);
+		var target = To3(camAtPx);
+		_focus = _snap ? target : _focus.Lerp(target, 0.08f);
+		_snap = false;
 		PlaceCamera(_focus);
 	}
 }
