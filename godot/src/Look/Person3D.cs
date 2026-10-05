@@ -153,6 +153,24 @@ public partial class Person3D : Node3D
 		_sk.SetBonePosePosition((int)Bone.Root, _motion.RootPos);
 	}
 
+	BoneAttachment3D? _gun;
+
+	/** A pistol in the right hand while they carry one (guards, or anyone who picked one up). */
+	public void SetArmed(bool on)
+	{
+		if (_gun == null)
+		{
+			if (!on) return;
+			var dark = new StandardMaterial3D { AlbedoColor = new Color(0.04f, 0.04f, 0.05f), Roughness = 0.3f, Metallic = 0.6f };
+			_gun = new BoneAttachment3D { BoneIdx = (int)Bone.HandR };
+			_sk.AddChild(_gun);
+			var body = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.045f, 0.07f, 0.24f) }, MaterialOverride = dark, Position = new Vector3(0, -0.06f, 0.08f) };
+			_gun.AddChild(body);
+			_gun.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.04f, 0.11f, 0.06f) }, MaterialOverride = dark, Position = new Vector3(0, -0.03f, -0.02f) });
+		}
+		_gun.Visible = on;
+	}
+
 	/** 0 off, 1 the host you're in; `struggle` turns it hot. */
 	public void SetRim(bool on, bool struggle)
 	{

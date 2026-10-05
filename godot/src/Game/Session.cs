@@ -47,11 +47,13 @@ public partial class Session : Node
 	bool _padAim;
 	Vector2 _padDir = Vector2.Right;
 	int _stepQ8, _lastX, _lastY;
+	long _catchTick = -1;
 	AutoPilot? _auto;
 
 	const int Briefed = 3;
 
-	static double Now => Time.GetTicksMsec() / 1000.0;
+	/** Real time as the game sees it: frame time with any slow motion taken back out (so recordings at a fixed frame rate keep their beats). */
+	double Now { get; set; }
 
 	public override void _Ready()
 	{
@@ -171,6 +173,7 @@ public partial class Session : Node
 
 	public override void _Process(double delta)
 	{
+		Now += delta / Math.Max(Engine.TimeScale, 0.001);
 		var modal = _hud.Card.Visible || _hud.Menu.Visible;
 		Engine.TimeScale = modal ? 1 : TimeScale();
 		Input.MouseMode = !modal && _state is State.Play or State.Aim ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
@@ -195,6 +198,8 @@ public partial class Session : Node
 				Footage();
 				break;
 		}
+		_view.Alpha = _state is State.Play or State.Aim ? (float)(_acc * Night.TPS) : 1f;
+		_view.Lead = _state == State.Play && !modal && _night.Host is { Mode: Mode.Possessed } && !_night.Ghost.InBody ? AimPoint() : null;
 		_view.Sync(dt, _state == State.Aim);
 		_hud.Sync(_night, _view, dt);
 		_hud.Ejected(_night.Ghost.Ejected > 0 ? _night.Ghost.Ejected / (float)Night.EjectTicks : -1);
@@ -294,6 +299,7 @@ public partial class Session : Node
 
 	void StepOnce()
 	{
+		_view.BeforeStep();
 		var events = _night.Step(_queue);
 		_queue.Clear();
 		Dispatch(events);
@@ -692,7 +698,7 @@ public partial class Session : Node
 					_sfx.Play("ai", -4);
 					break;
 				case EventKind.Possess:
-					if (_night.Phase == Phase.Night && _shotSeen)
+					if (_night.Phase == Phase.Night && _shotSeen && _night.Tick != _catchTick)
 					{
 						_sfx.Play(e.B == (int)HostKind.Camera ? "land" : "hop");
 						_music.Stinger("hop");
@@ -720,6 +726,7 @@ public partial class Session : Node
 					break;
 				case EventKind.Killed:
 					_sfx.Play("fall", -4);
+					_view.Blood(WorldView.At3(_night.Agents[e.A], 0));
 					if (e.B >= 0 && IsHost(e.B))
 					{
 						_sfx.Play("kill", -6);
@@ -827,6 +834,7 @@ public partial class Session : Node
 		{
 			// 22:03. It slows, it lands, then black.
 			_shotSeen = true;
+			_catchTick = _night.Tick;
 			_hud.Comms("");
 			Interrupt();
 			_view.Hurt(1f);

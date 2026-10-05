@@ -18,6 +18,8 @@ public partial class Marks : MeshInstance3D
 	readonly ImmediateMesh _im = new();
 	Night? _night;
 	public bool Aiming;
+	/** Where people are drawn this frame (between ticks); cones and lines start there too. */
+	public WorldView? View;
 	public List<HopTarget> Targets = [];
 	public int Selected = -1;
 	readonly List<(Vector3 At, float Radius, float Age)> _rings = [];
@@ -48,6 +50,8 @@ public partial class Marks : MeshInstance3D
 		? WorldView.CellCentre(n.World.Cameras[t.Index].At)
 		: WorldView.FromQ8(n.Agents[t.Index].X, n.Agents[t.Index].Y);
 
+	Vector3 Pos(Agent a, float h) => View?.PosOf(a.Index, h) ?? WorldView.Q8To3(a.X, a.Y, h);
+
 	public static Vector3 Target3(Night n, HopTarget t) => t.Kind == HostKind.Camera
 		? new Vector3(n.World.Cameras[t.Index].At.X + 0.5f, 2.35f, n.World.Cameras[t.Index].At.Y + 0.5f)
 		: WorldView.Q8To3(n.Agents[t.Index].X, n.Agents[t.Index].Y, 1.62f);
@@ -66,10 +70,31 @@ public partial class Marks : MeshInstance3D
 				if (a.Kind != AgentKind.Resident || a.Mode is Mode.Possessed or Mode.Down or Mode.Gone or Mode.Dazed) continue;
 				var (range, half) = n.SightOf(a);
 				var guard = a.Role == "security";
-				var sus = a.Suspicion / 1000f;
+				var sus = a.Mode == Mode.Engage ? 1f : a.Suspicion / 1000f;
 				var col = (guard ? new Color(1f, 0.55f, 0.1f) : new Color(1f, 0.92f, 0.55f)).Lerp(new Color(1f, 0.15f, 0.1f), Math.Min(1f, sus * 1.4f));
-				Cone(n, tris, lines, WorldView.Q8To3(a.X, a.Y), a.Facing, range, half, col, 0.09f + sus * 0.25f);
+				Cone(n, tris, lines, Pos(a, 0), a.Facing, range, half, col, 0.09f + Math.Min(sus, 0.5f) * 0.22f);
 			}
+
+		// A guard about to fire: a red line from the gun to whoever it's on, blinking, then solid once the aim locks.
+		foreach (var a in n.Agents)
+		{
+			if (a.Mode != Mode.Engage || a.Target < 0 || a.Target >= n.Agents.Count || a.AimTimer <= 0) continue;
+			var locked = a.AimTimer <= Night.AimLockTicks;
+			if (!locked && (int)(_t * 16) % 2 == 1) continue;
+			var red = new Color(1f, 0.1f, 0.08f) * 2f;
+			var from = Pos(a, 1.35f);
+			var to = Pos(n.Agents[a.Target], 1.3f);
+			lines.Add((from, red));
+			lines.Add((to, red));
+			lines.Add((from + new Vector3(0, 0.035f, 0), red));
+			lines.Add((to + new Vector3(0, 0.035f, 0), red));
+			Circle(lines, new Vector3(to.X, 0.05f, to.Z), locked ? 0.4f : 0.6f, red, 16);
+		}
+
+		// Guns on the floor glint for whoever could pick one up.
+		if (n.Host is { Armed: false } && !n.Ghost.InBody)
+			foreach (var g in n.Guns)
+				Circle(lines, WorldView.Q8To3(g.X, g.Y, 0.05f), 0.32f + 0.06f * MathF.Sin(_t * 6f), new Color(1f, 0.75f, 0.3f), 12);
 		if (n.Ghost.Kind == HostKind.Camera)
 		{
 			var cam = n.World.Cameras[n.Ghost.Index];

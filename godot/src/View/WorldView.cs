@@ -62,6 +62,16 @@ public partial class WorldView : Control
 	public bool Replay { get; private set; }
 	/** When set, the camera frames this spot instead of your eyes (cinematic beats). */
 	public Vector3? FocusOverride;
+	/** Where you're aiming (world pixels): the camera leans that way, Hotline-style. */
+	public Vector2? Lead;
+	/**
+	 * How far between the last sim tick and the next we are (0..1). The sim moves people 30 times
+	 * a second; drawing them between their last two positions keeps motion smooth at any refresh rate.
+	 */
+	public float Alpha = 1;
+	readonly List<(int X, int Y)> _prev = [];
+	readonly List<MeshInstance3D> _guns = [];
+	readonly List<MeshInstance3D> _blood = [];
 	public event Action? Lightning;
 
 	public override void _Ready()
@@ -216,8 +226,36 @@ public partial class WorldView : Control
 			_people.Add(p);
 		}
 		Overlay.Bind(night);
+		Overlay.View = this;
+		_prev.Clear();
+		foreach (var b in _blood) b.QueueFree();
+		_blood.Clear();
 		_snap = true;
 		SetReplay(false);
+	}
+
+	/** Called just before each sim tick: remember where everyone was. */
+	public void BeforeStep()
+	{
+		if (_night is not { } n) return;
+		for (var i = 0; i < n.Agents.Count; i++)
+		{
+			var a = n.Agents[i];
+			if (i < _prev.Count) _prev[i] = (a.X, a.Y);
+			else _prev.Add((a.X, a.Y));
+		}
+	}
+
+	/** Where an agent is drawn this frame (metres, on the floor): between its last two tick positions. */
+	public Vector3 PosOf(int i, float h = 0)
+	{
+		var a = _night!.Agents[i];
+		if (i >= _prev.Count) return Q8To3(a.X, a.Y, h);
+		var (px, py) = _prev[i];
+		// A jump (a hop, a placement, a new loop) isn't motion: no smear across the floor.
+		if (Math.Abs(a.X - px) + Math.Abs(a.Y - py) > 256) return Q8To3(a.X, a.Y, h);
+		var t = Math.Clamp(Alpha, 0, 1);
+		return new Vector3((px + (a.X - px) * t) / 256f, h, (py + (a.Y - py) * t) / 256f);
 	}
 
 	/** Per frame: people to the sim's positions, the camera to your eyes, the effects to the moment. */
@@ -234,12 +272,20 @@ public partial class WorldView : Control
 				var p = _people[i];
 				p.Visible = a.Present;
 				if (!a.Present) continue;
-				p.Show(Q8To3(a.X, a.Y), a.Facing, a.Pose, delta);
+				p.Show(PosOf(i), a.Facing, a.Pose, delta);
 				p.SetRim(n.Ghost.Kind == HostKind.Agent && n.Ghost.Index == i && !n.Ghost.InBody, n.Ghost.Struggle > 0);
+				p.SetArmed(a.Armed && a.Mode != Mode.Down);
 			}
+		Guns(n);
 
 		var eyes = n.Ghost.Kind == HostKind.Camera ? To3(CellCentre(n.World.Cameras[n.Ghost.Index].At))
-			: n.Host is { } h ? Q8To3(h.X, h.Y) : To3(CellCentre(n.Eyes));
+			: n.Host is { } h ? PosOf(h.Index) : n.Ghost.Ejected > 0 ? PosOf(n.Ghost.Index) : To3(CellCentre(n.Eyes));
+		if (Lead is { } lead && FocusOverride == null && n.Host != null)
+		{
+			// Lean toward the aim: a third of the way, at most three and a half metres.
+			var d = new Vector3(lead.X / Px - eyes.X, 0, lead.Y / Px - eyes.Z) * 0.33f;
+			eyes += d.LimitLength(3.5f);
+		}
 		_shake = Mathf.MoveToward(_shake, 0f, dt * 2f);
 		if (_attract)
 		{
@@ -308,12 +354,67 @@ public partial class WorldView : Control
 	/** A gun going off: a hard white light for a moment, and the room jumps. */
 	public void MuzzleFlash(Vector3 at)
 	{
-		var light = new OmniLight3D { Position = at + new Vector3(0, 1.4f, 0), LightColor = new Color(1f, 0.85f, 0.6f), LightEnergy = 7f, OmniRange = 6f, ShadowEnabled = true };
+		var light = new OmniLight3D { Position = at + new Vector3(0, 1.4f, 0), LightColor = new Color(1f, 0.93f, 0.8f), LightEnergy = 4f, OmniRange = 3.5f };
 		_root.AddChild(light);
 		var tw = light.CreateTween();
-		tw.TweenProperty(light, "light_energy", 0f, 0.18f);
+		tw.TweenProperty(light, "light_energy", 0f, 0.1f);
 		tw.TweenCallback(Callable.From(light.QueueFree));
 		Shake(1f);
+	}
+
+	static readonly StandardMaterial3D GunMat = new() { AlbedoColor = new Color(0.05f, 0.05f, 0.06f), Roughness = 0.35f, Metallic = 0.6f };
+
+	/** Guns on the floor, where their owners fell: dark metal, turned a little each. */
+	void Guns(Night n)
+	{
+		while (_guns.Count < n.Guns.Count)
+		{
+			var g = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.28f, 0.06f, 0.1f) }, MaterialOverride = GunMat };
+			g.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.08f, 0.05f, 0.14f) }, MaterialOverride = GunMat, Position = new Vector3(-0.09f, 0, 0.08f) });
+			_root.AddChild(g);
+			_guns.Add(g);
+		}
+		for (var i = 0; i < _guns.Count; i++)
+		{
+			var on = i < n.Guns.Count;
+			_guns[i].Visible = on;
+			if (!on) continue;
+			var g = n.Guns[i];
+			_guns[i].Position = Q8To3(g.X, g.Y, 0.04f);
+			_guns[i].Rotation = new Vector3(0, ((g.X * 7 + g.Y * 13) % 360) * Mathf.Pi / 180f, 0);
+		}
+	}
+
+	static ShaderMaterial? _bloodMat;
+
+	/** Where someone died: a dark pool on the floor, ragged at the edge, there until the night starts over. */
+	public void Blood(Vector3 at)
+	{
+		_bloodMat ??= new ShaderMaterial
+		{
+			Shader = new Shader
+			{
+				Code = """
+					shader_type spatial;
+					render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
+					void fragment() {
+						vec2 p = UV * 2.0 - 1.0;
+						vec2 cell = floor(UV * 18.0);
+						float n = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+						if (length(p * vec2(1.0, 1.3)) > 0.62 + 0.38 * n) discard;
+						ALBEDO = vec3(0.24, 0.015, 0.03) * (n > 0.8 ? 1.4 : 1.0);
+					}
+					""",
+			},
+		};
+		var b = new MeshInstance3D
+		{
+			Mesh = new PlaneMesh { Size = new Vector2(1.1f, 0.8f) }, MaterialOverride = _bloodMat,
+			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Position = at with { Y = 0.012f },
+			Rotation = new Vector3(0, at.X * 3.1f % 3f, 0),
+		};
+		_root.AddChild(b);
+		_blood.Add(b);
 	}
 
 	/** World pixels (the sim plane) at a height, in metres. */
@@ -321,7 +422,7 @@ public partial class WorldView : Control
 
 	void Follow(Vector3 target, double delta)
 	{
-		_focus = _snap ? target : _focus.Lerp(target, 1f - MathF.Exp(-(float)delta * (FocusOverride != null ? 2.2f : 5f)));
+		_focus = _snap ? target : _focus.Lerp(target, 1f - MathF.Exp(-(float)delta * (FocusOverride != null ? 2.2f : 9f)));
 		_snap = false;
 		var kick = Vector2I.Zero;
 		if (_shake > 0)

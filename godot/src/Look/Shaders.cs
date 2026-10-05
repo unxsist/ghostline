@@ -470,7 +470,8 @@ public static class Shaders
 			// Red bleeding in from the edges when you're hit.
 			vec2 q = SCREEN_UV - 0.5;
 			if (hurt > 0.0) {
-				float rim = smoothstep(0.12, 0.45, dot(q, q));
+				// In three hard steps, dithered only where they meet, like everything else.
+				float rim = floor(smoothstep(0.12, 0.45, dot(q, q)) * 3.0 + bayer4(cell) * 0.99) / 3.0;
 				c = mix(c, vec3(0.75, 0.04, 0.07) * (0.35 + 0.65 * dot(c, vec3(0.33))), clamp(hurt * rim * 1.2, 0.0, 0.6));
 				c += vec3(1.0, 0.9, 0.8) * max(hurt - 0.85, 0.0) * 3.0;
 			}
