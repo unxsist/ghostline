@@ -9,8 +9,8 @@ namespace Ghostline.Look;
 /**
  * Floor 99 in 3D, built from the same map the sim walks on: a cell is a metre. Floors, walls built
  * like a cut-away model (low wherever they stand in front of a room), glass, doors, the elevator
- * and stairs, props, hanging lights, the rain-streaked windows onto Port Ossian, and the atrium:
- * twenty floors falling away to the Warrens' glow.
+ * and stairs, props, hanging lights with hard shadows, the rain-streaked windows onto Port Ossian,
+ * and the atrium: twenty floors falling away to the Warrens' glow, its light rising in a beam.
  */
 public partial class Stage : Node3D
 {
@@ -30,6 +30,8 @@ public partial class Stage : Node3D
 	double _nextFlash = 6;
 	double _flash;
 	public List<OmniLight3D> Lights { get; } = [];
+	/** The atrium shaft's floor plan (x, z in metres), for the haze in the post pass. */
+	public Rect2 Atrium { get; private set; }
 
 	static readonly Color WallPanel = new(0.66f, 0.7f, 0.76f);
 	static readonly Color WallTop = new(0.13f, 0.14f, 0.18f);
@@ -74,7 +76,7 @@ public partial class Stage : Node3D
 		"marble" => (0, new Color(0.17f, 0.18f, 0.21f), new Color(0.75f, 0.58f, 0.32f)),
 		"tile" => (1, new Color(0.5f, 0.56f, 0.55f), new Color(0.24f, 0.28f, 0.28f)),
 		"concrete" => (2, new Color(0.3f, 0.29f, 0.28f), new Color(0.16f, 0.15f, 0.15f)),
-		"carpet" => (3, new Color(0.035f, 0.1f, 0.12f), new Color(0.09f, 0.22f, 0.24f)),
+		"carpet" => (3, new Color(0.1f, 0.11f, 0.13f), new Color(0.1f, 0.2f, 0.22f)),
 		_ => (4, new Color(0.11f, 0.12f, 0.14f), new Color(0.05f, 0.06f, 0.07f)),
 	};
 
@@ -315,6 +317,7 @@ public partial class Stage : Node3D
 		// Our own slab's edge, seen from inside the void.
 		slabs.Box("solid", new(x0 - 0.02f, -0.6f, z0 - 0.02f), new(x1 + 0.02f, 0f, z0), new Color(0.3f, 0.32f, 0.35f));
 		const float R = 1.2f; // how far each floor below reaches out over its own edge
+		Atrium = new Rect2(x0 - R - 0.5f, z0 - R - 0.5f, x1 - x0 + 2 * R + 1f, z1 - z0 + 2 * R + 1f);
 		for (var k = 1; k <= 22; k++)
 		{
 			var top = -k * FloorDrop;
@@ -330,28 +333,17 @@ public partial class Stage : Node3D
 			slabs.Box("solid", new(x0 - R, top, z0 - R - 0.2f), new(x1 + R, top + FloorDrop - 0.5f, z0 - R), wallCol);
 			slabs.Box("solid", new(x0 - R - 0.2f, top, z0 - R), new(x0 - R, top + FloorDrop - 0.5f, z1 + R), wallCol);
 			slabs.Box("solid", new(x1 + R, top, z0 - R), new(x1 + R + 0.2f, top + FloorDrop - 0.5f, z1 + R), wallCol);
-			// Lit windows of the flats and offices around the shaft, on every side.
-			for (var i = 0; i < 26; i++)
+			// Lit windows of the flats and offices across the shaft, on the wall that faces us: two
+			// panes each, some with the blind half down.
+			for (var wx = x0 - R + 0.4f; wx < x1 + R - 1.2f; wx += 1.5f)
 			{
-				if (rnd.NextSingle() > 0.3f + warm * 0.45f) continue;
+				if (rnd.NextSingle() > 0.22f + warm * 0.35f) continue;
 				var col = rnd.Next(6) == 0 ? new Color(0.4f, 0.9f, 1f) : rnd.Next(9) == 0 ? new Color(1f, 0.3f, 0.7f) : new Color(1f, 0.72f, 0.42f).Lerp(new Color(1f, 0.5f, 0.22f), warm);
-				var wy0 = top + 0.9f;
-				var wy1 = top + 2.0f + rnd.NextSingle() * 0.4f;
-				switch (i % 3)
-				{
-					case 0:
-						var wx = x0 - 2 + rnd.NextSingle() * (x1 - x0 + 3);
-						glow.Box("emit", new(wx, wy0, z0 - R), new(wx + 0.8f, wy1, z0 - R + 0.03f), col);
-						break;
-					case 1:
-						var wz = z0 - 2 + rnd.NextSingle() * (z1 - z0 + 3);
-						glow.Box("emit", new(x0 - R, wy0, wz), new(x0 - R + 0.03f, wy1, wz + 0.8f), col);
-						break;
-					default:
-						var wz2 = z0 - 2 + rnd.NextSingle() * (z1 - z0 + 3);
-						glow.Box("emit", new(x1 + R - 0.03f, wy0, wz2), new(x1 + R, wy1, wz2 + 0.8f), col);
-						break;
-				}
+				col *= 0.55f + rnd.NextSingle() * 0.45f;
+				var wy0 = top + 1.0f;
+				var wy1 = top + (rnd.Next(4) == 0 ? 1.6f : 2.3f);
+				glow.Box("emit", new(wx, wy0, z0 - R), new(wx + 0.46f, wy1, z0 - R + 0.03f), col);
+				glow.Box("emit", new(wx + 0.54f, wy0, z0 - R), new(wx + 1f, wy1, z0 - R + 0.03f), col);
 			}
 			// Railings with a lit edge.
 			var edge = rnd.Next(6) == 0 ? new Color(1f, 0.3f, 0.75f) : new Color(1f, 0.62f, 0.3f).Lerp(new Color(0.4f, 0.8f, 1f), rnd.NextSingle() * 0.4f);
@@ -382,25 +374,24 @@ public partial class Stage : Node3D
 		};
 		AddChild(depths);
 
-		// The Lantern's light, rising.
+		// The Lantern's light, rising: it lights the floors below, and blades of dithered light come
+		// up the shaft, each a sparse wide sheet round a brighter core, thinning in hard steps as
+		// they rise.
 		var centre = new Vector3((x0 + x1) / 2f, 0, (z0 + z1) / 2f);
-		// Haze down the shaft in three layers: faint and cool near us, warm and glowing far below.
-		foreach (var (top, bottom, density, emission) in new[]
-		{
-			(0f, -30f, 0.004f, new Color(0.02f, 0.025f, 0.05f)),
-			(-30f, -62f, 0.008f, new Color(0.09f, 0.04f, 0.015f)),
-			(-62f, -100f, 0.014f, new Color(0.3f, 0.11f, 0.03f)),
-		})
-			AddChild(new FogVolume
-			{
-				Position = centre + new Vector3(0, (top + bottom) / 2, 0), Size = new Vector3(x1 - x0 + 6, top - bottom, z1 - z0 + 6), Shape = RenderingServer.FogVolumeShape.Box,
-				Material = new FogMaterial { Density = density, Albedo = new Color(1f, 0.7f, 0.5f), Emission = emission, EdgeFade = 0.15f },
-			});
 		AddChild(new SpotLight3D
 		{
 			Position = centre + new Vector3(0, -60, 0), RotationDegrees = new Vector3(90, 0, 0), SpotRange = 80, SpotAngle = 22,
-			LightEnergy = 10, LightColor = new Color(1f, 0.55f, 0.25f), LightVolumetricFogEnergy = 6f,
+			LightEnergy = 3, LightColor = new Color(1f, 0.55f, 0.25f), LightVolumetricFogEnergy = 0f,
 		});
+		var beam = new Color(1f, 0.58f, 0.28f);
+		foreach (var (dx, dz, width) in new[] { (-6.5f, -3.5f, 1.2f), (-0.5f, -4.5f, 1.8f), (6.5f, -2.5f, 1f) })
+			foreach (var (w, core) in new[] { (width, 0f), (width * 0.35f, 1f) })
+				foreach (var (top, bottom, cover) in new[] { (-0.4f, -5f, 0.125f), (-5f, -10f, 0.25f), (-10f, -90f, 0.5f) })
+					AddChild(new MeshInstance3D
+					{
+						Mesh = new QuadMesh { Size = new Vector2(w, top - bottom) }, MaterialOverride = Shaders.Shaft(beam, 0.16f + core * 0.12f, cover),
+						Position = centre + new Vector3(dx, (top + bottom) / 2, dz + core * 0.05f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+					});
 	}
 
 	// ------------------------------------------------------------------ props
@@ -466,17 +457,17 @@ public partial class Stage : Node3D
 				AddChild(new OmniLight3D { Position = pos + new Vector3(0, -3, 0), LightColor = color, LightEnergy = 1.2f, OmniRange = l.Radius * 0.7f, LightVolumetricFogEnergy = 0f });
 				continue;
 			}
-			// A pendant over the room: a cone of light down through the haze; only the lights the map asks for cast shadows.
+			// A pendant over the room: a pool of light with a hard edge; only the lights the map asks for cast shadows.
 			var spot = new SpotLight3D
 			{
 				Position = pos, RotationDegrees = new Vector3(-90, 0, 0), LightColor = color, LightEnergy = energy,
-				SpotRange = 7f, SpotAngle = 66f, SpotAngleAttenuation = 1.2f, SpotAttenuation = 0.9f,
-				ShadowEnabled = l.Shadows, ShadowBlur = 1.5f, LightVolumetricFogEnergy = 0.12f, LightSize = 0.15f, LightSpecular = 0f,
+				SpotRange = 7f, SpotAngle = 45f, SpotAngleAttenuation = 1.2f, SpotAttenuation = 0.9f,
+				ShadowEnabled = l.Shadows, ShadowBlur = 0f, LightSize = 0f, LightSpecular = 0f, LightVolumetricFogEnergy = 0f,
 			};
 			if (l.Flicker) _flicker.Add(spot);
 			AddChild(spot);
 			// A little fill so the room's edges aren't black.
-			AddChild(new OmniLight3D { Position = pos + new Vector3(0, -0.6f, 0), LightColor = color, LightEnergy = 0.35f, OmniRange = l.Radius * 0.9f, LightVolumetricFogEnergy = 0f, LightSpecular = 0.05f });
+			AddChild(new OmniLight3D { Position = pos + new Vector3(0, -0.6f, 0), LightColor = color, LightEnergy = 0.55f, OmniRange = l.Radius * 0.9f, LightVolumetricFogEnergy = 0f, LightSpecular = 0.05f });
 			fixtures.Box("solid", pos + new Vector3(-0.012f, 0.1f, -0.012f), pos + new Vector3(0.012f, 0.9f, 0.012f), Props3D.DarkSteel);
 			fixtures.Box("solid", pos + new Vector3(-0.3f, 0.08f, -0.22f), pos + new Vector3(0.3f, 0.16f, 0.22f), new Color(0.15f, 0.16f, 0.18f));
 			fixtures.Box("emit", pos + new Vector3(-0.26f, 0.05f, -0.18f), pos + new Vector3(0.26f, 0.08f, 0.18f), color);
@@ -484,36 +475,36 @@ public partial class Stage : Node3D
 		Add(fixtures, k => k == "emit" ? Shaders.Emit(1.3f) : Mat(k), GeometryInstance3D.ShadowCastingSetting.Off);
 
 		// Small lights where things glow: desk lamps, every screen's spill, the lobby's neon, the reception strip.
+		OmniLight3D Glow(Vector3 at, Color c, float energy, float range) => new() { Position = at, LightColor = c, LightEnergy = energy, OmniRange = range, LightVolumetricFogEnergy = 0f };
 		foreach (var p in _def.Props)
 		{
 			var c = new Vector3(p.At.X + p.Kind.W / 2f, 0, p.At.Y + p.Kind.H / 2f);
 			switch (p.Kind.Id)
 			{
 				case "desk_exec":
-					AddChild(new OmniLight3D { Position = new Vector3(p.At.X + p.Kind.W - 0.35f, 1.3f, p.At.Y + 0.3f), LightColor = new Color(1f, 0.7f, 0.38f), LightEnergy = 1.3f, OmniRange = 3.2f, LightVolumetricFogEnergy = 0.15f });
+					AddChild(Glow(new Vector3(p.At.X + p.Kind.W - 0.35f, 1.3f, p.At.Y + 0.3f), new Color(1f, 0.7f, 0.38f), 1.3f, 3.2f));
 					break;
 				case "desk":
 				case "reception_desk":
-					AddChild(new OmniLight3D { Position = c + new Vector3(0.2f, 1.05f, 0.1f), LightColor = new Color(0.4f, 1f, 0.55f), LightEnergy = 0.7f, OmniRange = 1.8f, LightVolumetricFogEnergy = 0f });
-					if (p.Kind.Id == "reception_desk")
-						AddChild(new OmniLight3D { Position = c + new Vector3(0, 0.15f, 0.8f), LightColor = new Color(0.3f, 0.9f, 1f), LightEnergy = 1.4f, OmniRange = 2.5f, LightVolumetricFogEnergy = 0.1f });
+					AddChild(Glow(c + new Vector3(0.2f, 1.05f, 0.1f), new Color(0.4f, 1f, 0.55f), 0.7f, 1.8f));
+					if (p.Kind.Id == "reception_desk") AddChild(Glow(c + new Vector3(0, 0.15f, 0.8f), new Color(0.3f, 0.9f, 1f), 1.4f, 2.5f));
 					break;
 				case "vending_machine":
-					AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.2f, 0.9f), LightColor = new Color(0.6f, 0.85f, 1f), LightEnergy = 1.6f, OmniRange = 3f, LightVolumetricFogEnergy = 0f });
+					AddChild(Glow(c + new Vector3(0, 1.2f, 0.9f), new Color(0.6f, 0.85f, 1f), 1.6f, 3f));
 					break;
 				case "neon_sign":
-					AddChild(new OmniLight3D { Position = new Vector3(p.At.X + 0.5f, Height(p.At) < WallH ? 1.5f : 2.3f, p.At.Y + 1.6f), LightColor = new Color(1f, 0.25f, 0.75f), LightEnergy = 3.5f, OmniRange = 7f, LightVolumetricFogEnergy = 0.2f });
+					AddChild(Glow(new Vector3(p.At.X + 0.5f, Height(p.At) < WallH ? 1.5f : 2.3f, p.At.Y + 1.6f), new Color(1f, 0.25f, 0.75f), 3.5f, 7f));
 					break;
 				case "cctv_wall":
-					AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.3f, 1.0f), LightColor = new Color(0.4f, 1f, 0.7f), LightEnergy = 2f, OmniRange = 4f, LightVolumetricFogEnergy = 0.15f });
+					AddChild(Glow(c + new Vector3(0, 1.3f, 1.0f), new Color(0.4f, 1f, 0.7f), 2f, 4f));
 					break;
 				case "server_rack":
-					if ((p.At.X + p.At.Y) % 4 == 3) AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.2f, 0.9f), LightColor = new Color(0.25f, 0.6f, 1f), LightEnergy = 0.6f, OmniRange = 2.5f, LightVolumetricFogEnergy = 0f });
+					if ((p.At.X + p.At.Y) % 4 == 3) AddChild(Glow(c + new Vector3(0, 1.2f, 0.9f), new Color(0.25f, 0.6f, 1f), 0.6f, 2.5f));
 					break;
 			}
 		}
 		foreach (var t in _def.Terminals)
-			AddChild(new OmniLight3D { Position = new Vector3(t.At.X + 0.5f, 1.2f, t.At.Y + 0.9f), LightColor = new Color(0.4f, 1f, 0.55f), LightEnergy = 0.9f, OmniRange = 2f, LightVolumetricFogEnergy = 0f });
+			AddChild(Glow(new Vector3(t.At.X + 0.5f, 1.2f, t.At.Y + 0.9f), new Color(0.4f, 1f, 0.55f), 0.9f, 2f));
 
 		// A ceiling that only casts shadows: the moon and the storm come in through the windows only.
 		var f = _def.Floor;
@@ -531,20 +522,20 @@ public partial class Stage : Node3D
 			(new Vector3(-1, -50, f.H / 2f), new Vector3(2, 100, f.H + 4)), (new Vector3(f.W + 1, -50, f.H / 2f), new Vector3(2, 100, f.H + 4)),
 		})
 			AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = size }, Position = pos, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
-		// The moon: shadows over what's on screen (the camera sits 20 m back), and nothing below our floor.
+		// The moon: hard shadows over what's on screen (the camera sits 20 m back), and nothing below our floor.
 		_moon = new DirectionalLight3D
 		{
-			LightColor = new Color(0.45f, 0.58f, 1f), LightEnergy = 0.9f, ShadowEnabled = true, LightVolumetricFogEnergy = 2.5f, LightSpecular = 0.3f,
+			LightColor = new Color(0.45f, 0.58f, 1f), LightEnergy = 2.4f, ShadowEnabled = true, LightVolumetricFogEnergy = 0f, LightSpecular = 0.3f,
 			DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, DirectionalShadowMaxDistance = 30, DirectionalShadowFadeStart = 1f,
-			ShadowBlur = 1.2f, LightCullMask = ~Below,
+			ShadowBlur = 0f, LightCullMask = ~Below,
 		};
 		_moon.LookAtFromPosition(Vector3.Zero, new Vector3(0.3f, -0.42f, 1f), Vector3.Up);
 		AddChild(_moon);
 
-		// Dust in the light, drifting.
+		// Dust in the light, drifting: single texels.
 		var dust = new GpuParticles3D
 		{
-			Amount = 260, Lifetime = 14, Preprocess = 14, Position = new Vector3(f.W / 2f, 1.4f, f.H / 2f),
+			Amount = 160, Lifetime = 14, Preprocess = 14, Position = new Vector3(f.W / 2f, 1.4f, f.H / 2f),
 			VisibilityAabb = new Aabb(new Vector3(-f.W, -10, -f.H), new Vector3(f.W * 2, 20, f.H * 2)),
 			ProcessMaterial = new ParticleProcessMaterial
 			{
@@ -553,7 +544,7 @@ public partial class Stage : Node3D
 				TurbulenceEnabled = true, TurbulenceNoiseStrength = 0.4f, TurbulenceNoiseScale = 4f,
 				Color = new Color(0.85f, 0.85f, 0.75f),
 			},
-			DrawPass1 = new QuadMesh { Size = new Vector2(0.035f, 0.035f), Material = Shaders.Dust() },
+			DrawPass1 = new QuadMesh { Size = Vector2.One, Material = Shaders.Speck(Vector2.One, 0.1f) },
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 		};
 		AddChild(dust);
@@ -563,13 +554,7 @@ public partial class Stage : Node3D
 
 	void BuildSky()
 	{
-		// A thin haze through the rooms, so lamps and the moon leave shafts.
 		var fl = _def.Floor;
-		AddChild(new FogVolume
-		{
-			Position = new Vector3(fl.W / 2f, 1.5f, fl.H / 2f), Size = new Vector3(fl.W, 3f, fl.H), Shape = RenderingServer.FogVolumeShape.Box,
-			Material = new FogMaterial { Density = 0.005f, Albedo = new Color(0.6f, 0.68f, 0.85f), EdgeFade = 0.1f },
-		});
 		// Straight down past the outer walls: the city, ninety-nine floors below.
 		_city = Shaders.City();
 		AddChild(new MeshInstance3D
@@ -577,21 +562,31 @@ public partial class Stage : Node3D
 			Mesh = new PlaneMesh { Size = new Vector2(600, 600) }, MaterialOverride = _city,
 			Position = new Vector3(fl.W / 2f, -140, fl.H / 2f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = Below,
 		});
-		// The tower's outer skin just below us, so the floor reads as a slab hung over the drop.
+		// The tower's outer skin below us, so the floor reads as a slab hung over the drop: the south
+		// face (the one the camera sees past the low south wall) falls away floor after floor, a
+		// window lit here and there, into the haze.
 		var skin = new MeshBuilder();
 		var dark = new Color(0.05f, 0.055f, 0.07f);
 		skin.Box("solid", new(-0.3f, -6f, -0.3f), new(fl.W + 0.3f, 0f, 0f), dark);
-		skin.Box("solid", new(-0.3f, -6f, fl.H), new(fl.W + 0.3f, 0f, fl.H + 0.3f), dark);
+		skin.Box("solid", new(-0.3f, -70f, fl.H), new(fl.W + 0.3f, 0f, fl.H + 0.3f), dark);
 		skin.Box("solid", new(-0.3f, -6f, 0f), new(0f, 0f, fl.H), dark);
 		skin.Box("solid", new(fl.W, -6f, 0f), new(fl.W + 0.3f, 0f, fl.H), dark);
-		for (var x = 1; x < fl.W; x += 4)
+		var rnd = new Random(7);
+		for (var k = 1; k <= 16; k++)
 		{
-			skin.Box("emit", new(x, -4.2f, fl.H + 0.3f), new(x + 1.2f, -3.2f, fl.H + 0.32f), new Color(1f, 0.7f, 0.4f) * (x % 3 == 0 ? 1 : 0.3f));
-			skin.Box("emit", new(fl.W + 0.3f, -4.2f, x % fl.H), new(fl.W + 0.32f, -3.2f, x % fl.H + 1.2f), new Color(0.5f, 0.8f, 1f) * (x % 5 == 0 ? 1 : 0.25f));
+			var y = -k * FloorDrop;
+			skin.Box("solid", new(-0.3f, y - 0.35f, fl.H + 0.3f), new(fl.W + 0.3f, y, fl.H + 0.34f), new Color(0.09f, 0.1f, 0.12f));
+			for (var x = 0.6f; x < fl.W - 1; x += 1.6f)
+			{
+				if (rnd.NextSingle() >= 0.2f) continue;
+				var col = rnd.Next(7) == 0 ? new Color(0.5f, 0.8f, 1f) : new Color(1f, 0.7f, 0.4f) * (0.4f + rnd.NextSingle() * 0.6f);
+				skin.Box("emit", new(x, y + 1.2f, fl.H + 0.3f), new(x + 0.36f, y + 2.4f, fl.H + 0.32f), col);
+				skin.Box("emit", new(x + 0.44f, y + 1.2f, fl.H + 0.3f), new(x + 0.8f, y + 2.4f, fl.H + 0.32f), col);
+			}
 		}
-		Add(skin, k => k == "emit" ? Shaders.Emit(1.5f) : Mat(k), GeometryInstance3D.ShadowCastingSetting.Off, Below);
-		// Rain, falling past the walls on every side.
-		var rainMat = Shaders.Dust();
+		Add(skin, k => k == "emit" ? Shaders.Emit(0.6f) : Mat(k), GeometryInstance3D.ShadowCastingSetting.Off, Below);
+		// Rain, falling past the walls on every side: streaks one texel wide.
+		var rainMat = Shaders.Speck(new Vector2(1, 7), 0.4f);
 		foreach (var (pos, ext) in new[]
 		{
 			(new Vector3(fl.W / 2f, -8, -6), new Vector3(fl.W / 2f + 8, 14, 5)), (new Vector3(fl.W / 2f, -8, fl.H + 6), new Vector3(fl.W / 2f + 8, 14, 5)),
@@ -606,7 +601,7 @@ public partial class Stage : Node3D
 					Direction = new Vector3(0.15f, -1, 0.1f), Spread = 2, InitialVelocityMin = 16, InitialVelocityMax = 20, Gravity = Vector3.Zero,
 					Color = new Color(0.45f, 0.55f, 0.75f),
 				},
-				DrawPass1 = new BoxMesh { Size = new Vector3(0.025f, 0.55f, 0.025f), Material = rainMat },
+				DrawPass1 = new QuadMesh { Size = Vector2.One, Material = rainMat },
 				CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 			});
 	}
@@ -644,7 +639,7 @@ public partial class Stage : Node3D
 			_flash -= delta;
 			k = (float)(_flash > 0.22 ? 1 : _flash > 0.12 ? 0.25 : _flash > 0.05 ? 0.8 : 0);
 		}
-		_moon.LightEnergy = 0.9f + k * 6f;
+		_moon.LightEnergy = 2.4f + k * 6f;
 		foreach (var fl in _flicker) fl.LightEnergy = GD.Randf() < 0.08f ? 4f : 30f;
 		_skyline.SetShaderParameter("lightning", k);
 		_city.SetShaderParameter("lightning", k);

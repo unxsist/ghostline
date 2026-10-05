@@ -84,14 +84,18 @@ public partial class WorldView : Control
 		_root = new Node3D();
 		_port.AddChild(_root);
 		var env = MakeEnvironment();
-		if (Main.Args.ContainsKey("nossr")) env.SsrEnabled = false;
-		if (Main.Args.ContainsKey("noglow")) env.GlowEnabled = false;
-		if (Main.Args.ContainsKey("nofog")) env.VolumetricFogEnabled = false;
+		if (Main.Args.ContainsKey("noao")) env.SsaoEnabled = false;
 		_env = env;
 		_root.AddChild(new WorldEnvironment { Environment = env });
 		_cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 12, Far = 300, Near = 0.05f };
 		_root.AddChild(_cam);
 		_post = Shaders.Post();
+		// Look-dev: --stops <n> sets the light's step size, --postbands steps the final colour instead, --nobands neither.
+		var stops = Main.Args.TryGetValue("stops", out var st) ? float.Parse(st, System.Globalization.CultureInfo.InvariantCulture) : 1.5f;
+		if (Main.Args.ContainsKey("nobands")) stops = 0;
+		var post = Main.Args.ContainsKey("postbands");
+		RenderingServer.GlobalShaderParameterSet("light_stops", post ? 0f : stops);
+		_post.SetShaderParameter("stops", post ? stops : 0f);
 		_cam.AddChild(new MeshInstance3D
 		{
 			Mesh = new QuadMesh { Size = new Vector2(2, 2) }, MaterialOverride = _post, ExtraCullMargin = 16384,
@@ -116,8 +120,8 @@ public partial class WorldView : Control
 
 	/**
 	 * Keep it smooth on whatever it runs on: measure the real frame rate once things settle (after
-	 * five seconds, never while time is slowed), and drop the expensive effects (bounce light,
-	 * reflections, then haze and AO) if it can't keep up. F3 shows the numbers.
+	 * five seconds, never while time is slowed), and drop the expensive effects (AO, then most
+	 * shadows) if it can't keep up. F3 shows the numbers.
 	 */
 	void Quality()
 	{
@@ -142,52 +146,40 @@ public partial class WorldView : Control
 		if (fps < 40 && _quality == 2)
 		{
 			_quality = 1;
-			_env.SsilEnabled = false;
-			_env.SsrEnabled = false;
-			GD.Print($"[quality] {fps:0} fps: bounce light and reflections off");
+			_env.SsaoEnabled = false;
+			GD.Print($"[quality] {fps:0} fps: AO off");
 		}
 		else if (fps < 26 && _quality == 1)
 		{
 			_quality = 0;
-			_env.VolumetricFogEnabled = false;
-			_env.SsaoEnabled = false;
 			_stage.ShadowsOnly(4);
-			GD.Print($"[quality] {fps:0} fps: haze, AO and most shadows off");
+			GD.Print($"[quality] {fps:0} fps: most shadows off");
 		}
 	}
 
+	/**
+	 * Light that stays crisp when magnified: no glow, no fog, no bounce light, no screen-space
+	 * reflections (all of them smear); the post pass draws the halos and the haze in hard steps
+	 * instead. Only tight AO, at full resolution.
+	 */
 	static Godot.Environment MakeEnvironment() => new()
 	{
 		BackgroundMode = Godot.Environment.BGMode.Color,
 		BackgroundColor = new Color(0.008f, 0.01f, 0.02f),
 		AmbientLightSource = Godot.Environment.AmbientSource.Color,
 		AmbientLightColor = new Color(0.25f, 0.3f, 0.55f),
-		AmbientLightEnergy = 0.85f,
+		AmbientLightEnergy = 1.0f,
 		TonemapMode = Godot.Environment.ToneMapper.Agx,
-		TonemapExposure = 1.25f,
-		GlowEnabled = true,
-		GlowIntensity = 0.7f,
-		GlowStrength = 1.0f,
-		GlowBloom = 0.02f,
-		GlowHdrThreshold = 1.2f,
-		GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Additive,
+		TonemapExposure = 1.45f,
+		GlowEnabled = false,
 		SsaoEnabled = true,
-		SsaoRadius = 1.2f,
-		SsaoIntensity = 2.0f,
-		SsilEnabled = true,
-		SsilRadius = 4f,
-		SsilIntensity = 1.4f,
-		SsrEnabled = true,
-		SsrMaxSteps = 48,
-		SsrFadeIn = 0.15f,
-		SsrFadeOut = 2.0f,
-		VolumetricFogEnabled = true,
-		VolumetricFogDensity = 0.0f,
-		VolumetricFogAlbedo = new Color(0.55f, 0.62f, 0.8f),
-		VolumetricFogAnisotropy = 0.45f,
-		VolumetricFogLength = 90,
-		VolumetricFogGIInject = 0,
-		VolumetricFogAmbientInject = 0,
+		SsaoRadius = 0.5f,
+		SsaoIntensity = 1.6f,
+		SsaoDetail = 0f,
+		SsaoSharpness = 1f,
+		SsilEnabled = false,
+		SsrEnabled = false,
+		VolumetricFogEnabled = false,
 		AdjustmentEnabled = true,
 		AdjustmentContrast = 1.08f,
 		AdjustmentSaturation = 1.2f,
@@ -202,6 +194,8 @@ public partial class WorldView : Control
 	{
 		_def = def;
 		_stage.Build(def);
+		var a = _stage.Atrium;
+		_post.SetShaderParameter("atrium", new Vector4(a.Position.X, a.Position.Y, a.End.X, a.End.Y));
 	}
 
 	public void Bind(Night night)
@@ -314,7 +308,7 @@ public partial class WorldView : Control
 	/** A gun going off: a hard white light for a moment, and the room jumps. */
 	public void MuzzleFlash(Vector3 at)
 	{
-		var light = new OmniLight3D { Position = at + new Vector3(0, 1.4f, 0), LightColor = new Color(1f, 0.85f, 0.6f), LightEnergy = 7f, OmniRange = 6f, ShadowEnabled = true, LightVolumetricFogEnergy = 0.6f };
+		var light = new OmniLight3D { Position = at + new Vector3(0, 1.4f, 0), LightColor = new Color(1f, 0.85f, 0.6f), LightEnergy = 7f, OmniRange = 6f, ShadowEnabled = true };
 		_root.AddChild(light);
 		var tw = light.CreateTween();
 		tw.TweenProperty(light, "light_energy", 0f, 0.18f);

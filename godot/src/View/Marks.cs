@@ -10,7 +10,8 @@ namespace Ghostline.View;
 /**
  * What's drawn into the world but isn't in it: everyone's vision cone on the floor (always shown),
  * sound rings, and when you aim a hop, the mesh: every mind in reach lit as a node, the links you
- * could jump along, the one you've picked burning brightest. Dithered, unlit, after the post pass.
+ * could jump along, the one you've picked burning brightest. Flat fills and one-texel lines, unlit,
+ * added after the post pass.
  */
 public partial class Marks : MeshInstance3D
 {
@@ -82,7 +83,7 @@ public partial class Marks : MeshInstance3D
 			if (age > 1.3f) { _rings.RemoveAt(i); continue; }
 			_rings[i] = (at, radius, age);
 			var k = age / 1.3f;
-			Circle(lines, at + new Vector3(0, 0.05f, 0), radius * (0.2f + 0.8f * k), new Color(1f, 0.85f, 0.55f, 1f - k), 40);
+			Circle(lines, at + new Vector3(0, 0.05f, 0), radius * (0.2f + 0.8f * k), new Color(1f, 0.85f, 0.55f, MathF.Ceiling((1f - k) * 3f) / 3f), 40);
 		}
 
 		for (var i = _beams.Count - 1; i >= 0; i--)
@@ -180,17 +181,20 @@ public partial class Marks : MeshInstance3D
 			}
 			pts.Add(end + new Vector3(0, 0.04f, 0));
 		}
+		// Two flat steps: a faint fill and a brighter edge one texel wide.
 		var e = eye + new Vector3(0, 0.04f, 0);
+		var fill = new Color(col, alpha * 0.3f);
+		var rim = new Color(col, Math.Min(0.8f, alpha * 3f));
 		for (var i = 0; i < pts.Count - 1; i++)
 		{
-			tris.Add((e, new Color(col, alpha * 1.6f)));
-			tris.Add((pts[i], new Color(col, alpha * 0.25f)));
-			tris.Add((pts[i + 1], new Color(col, alpha * 0.25f)));
-			lines.Add((pts[i], new Color(col, Math.Min(0.8f, alpha * 4f))));
-			lines.Add((pts[i + 1], new Color(col, Math.Min(0.8f, alpha * 4f))));
+			tris.Add((e, fill));
+			tris.Add((pts[i], fill));
+			tris.Add((pts[i + 1], fill));
+			lines.Add((pts[i], rim));
+			lines.Add((pts[i + 1], rim));
 		}
-		lines.Add((e, new Color(col, alpha * 3f))); lines.Add((pts[0], new Color(col, alpha * 0.5f)));
-		lines.Add((e, new Color(col, alpha * 3f))); lines.Add((pts[^1], new Color(col, alpha * 0.5f)));
+		lines.Add((e, rim)); lines.Add((pts[0], rim));
+		lines.Add((e, rim)); lines.Add((pts[^1], rim));
 	}
 
 	static void Circle(List<(Vector3, Color)> lines, Vector3 c, float r, Color col, int seg)
