@@ -77,6 +77,26 @@
     { "id": "purged_own", "trigger": "purged", "loop_min": 4, "loop_max": 99,
       "text": "They swept you out, and I caught you again. I'm getting good at catching you. That worries me a little." },
 
+    // ---- Killed: your host was shot and you didn't get out (night ends early) --------------------------
+    { "id": "killed_frag", "trigger": "killed", "loop_min": 1, "loop_max": 3,
+      "text": "\"...isn't getting up...\"  \"...like someone closing a book.\"" },
+    { "id": "killed_own", "trigger": "killed", "loop_min": 4, "loop_max": 99,
+      "text": "You were still inside when they fell. I caught you on the way down. Leave sooner. They can't." },
+
+    // ---- First kill, first knockout, first gun -------------------------------------------------------
+    { "id": "first_kill_frag", "trigger": "first_kill", "loop_min": 1, "loop_max": 3,
+      "text": "\"...Please do not discharge your weapon during the gala...\"  \"...unless instructed in writing.\"" },
+    { "id": "first_kill_own", "trigger": "first_kill", "loop_min": 4, "loop_max": 99,
+      "text": "That one isn't getting up. At five they will, and they won't know why. I'll know." },
+    { "id": "first_ko_frag", "trigger": "first_ko", "loop_min": 1, "loop_max": 3,
+      "text": "\"...I've lost ten minutes.\"  \"...They lose you.\"" },
+    { "id": "first_ko_own", "trigger": "first_ko", "loop_min": 4, "loop_max": 99,
+      "text": "Asleep at work, on the carpet. They'll wake with a headache and a story. Nobody believes the story." },
+    { "id": "gun_pickup_frag", "trigger": "gun_pickup", "loop_min": 1, "loop_max": 3,
+      "text": "\"...Aim where you're looking.\"  \"...Everybody says it like it's easy.\"" },
+    { "id": "gun_pickup_own", "trigger": "gun_pickup", "loop_min": 4, "loop_max": 99,
+      "text": "You picked it up like you'd done it before. You have. I watched." },
+
     // ---- Dawn (05:00 reset) --------------------------------------------------------------------------
     { "id": "dawn_frag", "trigger": "dawn", "loop_min": 1, "loop_max": 3,
       "text": "\"...good morning, House...\"  \"...Nine years. It's never once answered.\"" },

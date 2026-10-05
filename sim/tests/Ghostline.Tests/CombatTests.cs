@@ -70,6 +70,7 @@ public class CombatTests
 		Assert.Equal(Mode.Down, victim.Mode);
 		Assert.True(victim.Dead);
 		Assert.True(n.Meta.Violence >= 3);
+		Assert.Contains(events, e => e.Kind == EventKind.AiLine);
 
 		// Dead stays dead.
 		for (var t = 0; t < 40 * Night.TPS; t++) n.Step([]);
@@ -190,6 +191,7 @@ public class CombatTests
 		Assert.True(Run(n, n => n.Phase == Phase.Ended, Night.EjectTicks + 1, seen));
 		Assert.Equal(LoopEnd.Killed, n.Ended);
 		Assert.Contains(seen, e => e.Kind == EventKind.LoopEnd && e.A == (int)LoopEnd.Killed);
+		Assert.Contains(seen, e => e.Kind == EventKind.AiLine && e.Text != null);
 	}
 
 	[Fact]

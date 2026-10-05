@@ -280,7 +280,7 @@ term_server).
 | contractor_noor_haddad | Noor Haddad | security | 40 | Halcyon. South ring and the bridge. Ex-LSS. |
 | contractor_ilya_petrenko | Ilya Petrenko | security | 40 | Halcyon. The open office. Bills his naps as standby. |
 
-**Counts:** 22 facts (7 unlocks, 15 story) and 50 OREAD lines. Schedules assume roughly 20 game minutes
+**Counts:** 22 facts (7 unlocks, 15 story) and 58 OREAD lines. Schedules assume roughly 20 game minutes
 for a walk across the floor at the slice's pace (600 real seconds per night), so talk partners are
 given 25 to 40 minute blocks.
 

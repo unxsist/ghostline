@@ -89,6 +89,30 @@ public class SimTests
 	}
 
 	[Fact]
+	public void EarlyAiLinesOnlyQuoteTheBuilding()
+	{
+		// The bible's lint: in loops 1-3 the AI has no words of its own. Every fragment is verbatim
+		// (case aside) from the rest of content, and nothing stands outside the quotes.
+		var corpus = string.Join("\n", Directory.EnumerateFiles(Repo.Content, "*.jsonc", SearchOption.AllDirectories)
+			.Where(f => Path.GetFileName(f) != "ai_lines.jsonc").Order(StringComparer.Ordinal).Select(File.ReadAllText)).ToLowerInvariant();
+		foreach (var l in World.Value.AiLines.Where(l => l.LoopMax <= 3))
+		{
+			var parts = l.Text.Split('"');
+			Assert.True(parts.Length % 2 == 1, $"{l.Id}: unbalanced quotes");
+			for (var i = 0; i < parts.Length; i++)
+			{
+				if (i % 2 == 0)
+				{
+					Assert.True(string.IsNullOrWhiteSpace(parts[i]), $"{l.Id}: unquoted words '{parts[i]}'");
+					continue;
+				}
+				var core = parts[i].Trim().Trim('.').Trim().ToLowerInvariant();
+				Assert.True(core.Length > 0 && corpus.Contains(core), $"{l.Id}: '{parts[i]}' isn't anywhere in the building's words");
+			}
+		}
+	}
+
+	[Fact]
 	public void TheBaselineNightStaysCalm()
 	{
 		var n = Run(new Meta { Loop = 2 });
