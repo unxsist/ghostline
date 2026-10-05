@@ -111,7 +111,11 @@ public sealed class Floor
 	 * blocks sight (the end cells themselves don't count, so a camera on a wall sees out).
 	 * `openDoors` lets a locked door that is open right now pass sight.
 	 */
-	public bool Sees(Cell a, Cell b, Func<Cell, bool>? openDoor = null)
+	public bool Sees(Cell a, Cell b, Func<Cell, bool>? openDoor = null) =>
+		Line(a, b, c => this[c] is var t && (!BlocksSight(t) || (t == Tile.LockedDoor && openDoor != null && openDoor(c))));
+
+	/** Whether every cell strictly between a and b (Bresenham, as for sight) passes `clear`. */
+	public bool Line(Cell a, Cell b, Func<Cell, bool> clear)
 	{
 		int x0 = a.X, y0 = a.Y, x1 = b.X, y1 = b.Y;
 		int dx = Math.Abs(x1 - x0), dy = -Math.Abs(y1 - y0);
@@ -124,9 +128,7 @@ public sealed class Floor
 			if (e2 >= dy) { err += dy; x0 += sx; }
 			if (e2 <= dx) { err += dx; y0 += sy; }
 			if (x0 == x1 && y0 == y1) return true;
-			var c = new Cell(x0, y0);
-			var t = this[c];
-			if (BlocksSight(t) && !(t == Tile.LockedDoor && openDoor != null && openDoor(c))) return false;
+			if (!clear(new Cell(x0, y0))) return false;
 		}
 	}
 

@@ -8,7 +8,7 @@ public enum AgentKind { Resident, Body, Shooter }
 public enum Pose { Idle, Walk, Use, Dazed, Down }
 
 /** What an agent is doing with its night. */
-public enum Mode { Schedule, Possessed, Dazed, Investigate, Report, Flee, Down, Gone, Scripted }
+public enum Mode { Schedule, Possessed, Dazed, Investigate, Report, Flee, Down, Gone, Scripted, Engage }
 
 public sealed class Agent
 {
@@ -20,7 +20,8 @@ public sealed class Agent
 	public string Title { get; init; } = "";
 	public bool Implant { get; init; }
 	public int Will { get; init; }
-	public bool Armed { get; init; }
+	/** Carrying a gun. Guns drop when their owner goes down, and your hosts pick them up. */
+	public bool Armed { get; set; }
 
 	/** Position in 1/256ths of a cell; a cell's centre is c * 256 + 128. */
 	public int X, Y;
@@ -29,6 +30,10 @@ public sealed class Agent
 	public Pose Pose;
 	public Mode Mode;
 	public bool Running;
+	/** Your host is moving quietly (the view plays softer steps). */
+	public bool Sneaking;
+	/** Down for good (shot). Down and not dead is knocked out: they come to after a while. */
+	public bool Dead;
 
 	public int Block = -1;
 	public Activity Act;
@@ -43,15 +48,33 @@ public sealed class Agent
 
 	public int Suspicion;
 	public int Watching = -1;
+	/** Ticks left dazed; while knocked out (Down, not Dead), ticks until they come to. */
 	public int Dazed;
 	public int GapSeverity;
 	public int Episode;
 	public int BarkCooldown;
 	public bool ReportedBody;
 
+	/** Whoever this agent has a gun on (Mode.Engage), or -1. */
+	public int Target = -1;
+	/** Ticks left of the telegraph before an engaged guard fires; > 0 means draw the aim line. */
+	public int AimTimer;
+	/** An engaged guard had its target in sight last tick. */
+	public bool HasSight;
+	/** Ticks until this agent can strike or fire again. */
+	public int Cooldown;
+	/** Hostile (attacked someone, or armed where they mustn't be) until this tick. */
+	public long HostileUntil;
+	/** Where an engaged guard last saw its target (or heard the shot), and how long it has been calm. */
+	public Cell LastSeen;
+	public int Calm;
+	/** When this guard warned an armed trespasser (-1: hasn't). */
+	public long WarnedAt = -1;
+
 	public Cell Cell => new(X >> 8, Y >> 8);
 	public bool Present => Mode is not Mode.Gone;
 	public bool Possessable => Kind == AgentKind.Resident && Implant && Mode is not (Mode.Down or Mode.Gone);
+	public bool Hostile(long tick) => HostileUntil > tick;
 
 	public void PlaceAt(Cell c)
 	{
@@ -62,8 +85,13 @@ public sealed class Agent
 
 public enum CommandKind
 {
-	/** A = dx, B = dy (-1..1), C = 1 to run. Sent every tick a direction is held. */
+	/**
+	 * A = direction in brads (0..255), B = magnitude 0..256 (0 stands still; speed scales linearly),
+	 * C = 1 to sneak. Sent every tick. Facing follows the movement unless a Face arrives that tick.
+	 */
 	Move,
+	/** A = brads: your host turns to face it at once (aim). */
+	Face,
 	/** A = agent index. */
 	Hop,
 	/** A = camera index, from your current host (sight) or through the mesh (B = 1). */
@@ -77,7 +105,10 @@ public enum CommandKind
 	/** A = terminal index, B = mail index. */
 	ReadMail,
 	Deflect,
-	Shoot,
+	/** Fire along your host's facing if it's armed, otherwise strike whoever is in front of it. */
+	Attack,
+	/** The old name for Attack. */
+	Shoot = Attack,
 	WatchFootage,
 }
 
@@ -88,13 +119,30 @@ public enum EventKind
 	Bark, Shot, Possess, Unpossess, Struggle, Lockout, Ejected, Gap, Suspicious, Report, Radio,
 	DoorOpen, CodeUsed, LeverageUsed, FactLearned, AiLine, AlertLevel, PurgeWarning, PurgeCancelled,
 	LoopEnd, FootageWatched, Noise, Deflect, Leave, Arrive, Denied,
+	/** A melee strike: A attacker, B victim or -1. */
+	Strike,
+	/** A = victim, B = attacker. */
+	Killed,
+	KnockedOut,
+	/** A = agent that picked up a gun, at X/Y. */
+	GunPickup,
+	/** The host you were in went down with you inside: A = the body. The ejection window starts. */
+	HostKilled,
+	/** A guard draws on someone: A = guard, B = target or -1 (hunting a noise or a body). */
+	Engage,
 }
 
 /** Why a loop ended. */
-public enum LoopEnd { Dawn, Purged, Footage }
+public enum LoopEnd { Dawn, Purged, Footage, Killed }
 
-/** Something the view should show or play. A/B are agent/camera/terminal indices by kind. */
-public readonly record struct SimEvent(EventKind Kind, int A = -1, int B = -1, string? Text = null);
+/**
+ * Something the view should show or play. A/B are agent/camera/terminal indices by kind. X/Y is a
+ * point in Q8 (for Shot, where the bullet stopped: the tracer's end).
+ */
+public readonly record struct SimEvent(EventKind Kind, int A = -1, int B = -1, string? Text = null, int X = 0, int Y = 0);
+
+/** A gun on the floor, in Q8. */
+public readonly record struct DroppedGun(int X, int Y);
 
 /** A recorded agent on a CCTV frame. */
 public readonly record struct FootageAgent(int Index, int X, int Y, int Facing, Pose Pose);
@@ -114,4 +162,9 @@ public sealed class Ghost
 	public int HopCooldown;
 	public int DeflectCooldown;
 	public bool Crime;
+	/**
+	 * Ticks left to get out after your host went down with you in it (Kind is None, Index is the
+	 * body). You can still hop from the body's eyes; at 0 the loop ends.
+	 */
+	public int Ejected;
 }

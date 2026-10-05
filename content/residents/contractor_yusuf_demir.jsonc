@@ -1,0 +1,46 @@
+// Yusuf Demir: Halcyon Executive Protection, walks the east corridor outside Server and Security.
+// Armed, will 40. On triple pay for not remembering the night.
+{
+  "id": "contractor_yusuf_demir",
+  "name": "Yusuf Demir",
+  "role": "security",
+  "title": "Protection Officer, Halcyon Executive Protection",
+  "implant": true,
+  "will": 40,
+  "armed": true,
+  "look": { "skin": 4, "hair": 5, "hair_color": 0, "outfit": 2, "accent": 0, "build": 2 },
+  "start": "security",
+  "schedule": [
+    { "at": "22:00", "room": "security", "do": "wander" },
+    { "at": "22:08", "room": "ring", "do": "patrol", "route": [[47, 11], [46, 16], [47, 20], [46, 26]] },
+    { "at": "01:40", "room": "break_room", "do": "coffee" },
+    { "at": "02:05", "room": "ring", "do": "patrol", "route": [[47, 11], [46, 16], [47, 20], [46, 26]] }
+  ],
+  "barks": {
+    "idle": [
+      "Corridor east, clear. Corridor east, still clear. It's a corridor.",
+      "The birds get the express. The canapes get the stairs. I get the corridor.",
+      "Contract says no eye contact with guests. Nothing about the building."
+    ],
+    "gap": [
+      "Time sheet says I was here. My legs say somewhere else.",
+      "Who walked me? Somebody walked me."
+    ],
+    "suspicious": [
+      "Stop there. Hands where I can see them.",
+      "Server room's closed. So is this conversation."
+    ],
+    "deflect": [
+      "Halcyon. Private matter.",
+      "Just walking my line."
+    ],
+    "alarm": [
+      "Shots fired, east corridor! Halcyon, converge!",
+      "Down! Everybody down!"
+    ]
+  },
+  "thoughts": [
+    { "text": "Halcyon pays double for gala nights and triple if you don't remember them. I'm on triple. I'm already forgetting." }
+  ],
+  "secret": "He runs canapes for the same gala on his nights off, in a white mask, for a third of the money."
+}

@@ -13,10 +13,11 @@ public sealed partial class Night
 {
 	public const int TPS = 30;
 	public const int ShotAt = 180;            // 22:03:00, in game seconds after 22:00
-	public const int ShooterAppears = 120;    // 22:02:00
-	public const int FootageFrom = 115, FootageTo = 205;
+	public const int ShooterAppears = 100;    // 22:01:40: up the ring at a run, on the bridge a breath before the shot
+	public const int FootageFrom = 95, FootageTo = 205;
 	public const int DawnAt = 7 * 3600;       // 05:00
-	public const int WalkSpeed = 12, RunSpeed = 22, SneakSpeed = 7; // 1/256 cell per tick
+	/** Speeds in 1/256 cell per tick: residents walk and run; your hosts move at HostSpeed, or sneak. */
+	public const int WalkSpeed = 12, RunSpeed = 29, HostSpeed = 29, SneakSpeed = 12;
 
 	public WorldDef World { get; }
 	public Meta Meta { get; }
@@ -130,10 +131,18 @@ public sealed partial class Night
 		Tick++;
 		TimeQ += Phase == Phase.Opening ? _openingRate : _nightRate;
 		if (Phase == Phase.Opening) Opening();
+		_moved = _faced = false;
 		foreach (var c in commands) Apply(c);
+		if (!_moved && Host is { Pose: Pose.Walk } still) Stand(still);
+		if (Ghost.Ejected > 0 && --Ghost.Ejected == 0)
+		{
+			End(LoopEnd.Killed);
+			return _events;
+		}
 		StruggleTick();
 		for (var i = 0; i < Agents.Count; i++) Think(Agents[i]);
 		for (var i = 0; i < Agents.Count; i++) Move(Agents[i]);
+		PickUp();
 		for (var i = 0; i < Agents.Count; i++)
 			if ((Tick + i) % 6 == 0) Perceive(Agents[i]);
 		for (var d = 0; d < DoorOpen.Length; d++) if (DoorOpen[d] > 0) DoorOpen[d]--;
@@ -152,6 +161,7 @@ public sealed partial class Night
 			shooter.Mode = Mode.Scripted;
 			shooter.PlaceAt(World.Opening.ShooterSpawn);
 			WalkTo(shooter, World.Opening.ShooterMark);
+			shooter.Running = true; // a minute of game time is a few real seconds: they hurry up to the bridge
 		}
 		if (shooter.Mode == Mode.Scripted && shooter.PathAt >= shooter.Path.Count)
 			shooter.Facing = Dirs.Atan2Brads(body.Y - shooter.Y, body.X - shooter.X);
@@ -159,10 +169,12 @@ public sealed partial class Night
 
 		// 22:03. Every loop.
 		shooter.Facing = Dirs.Atan2Brads(body.Y - shooter.Y, body.X - shooter.X);
-		Emit(EventKind.Shot, shooter.Index, body.Index);
+		shooter.Running = false;
+		Emit(EventKind.Shot, shooter.Index, body.Index, x: body.X, y: body.Y);
 		Emit(EventKind.Noise, shooter.Index, 14);
 		body.Mode = Mode.Down;
 		body.Pose = Pose.Down;
+		body.Dead = true;
 		body.Path.Clear();
 		FootageShotFrame = Footage.Count;
 		WalkTo(shooter, World.Opening.ExitUp);
@@ -181,7 +193,7 @@ public sealed partial class Night
 		Phase = Phase.Ended;
 		Ended = why;
 		Emit(EventKind.LoopEnd, (int)why);
-		var trigger = why switch { LoopEnd.Dawn => "dawn", LoopEnd.Purged => "purged", _ => "footage" };
+		var trigger = why switch { LoopEnd.Dawn => "dawn", LoopEnd.Purged => "purged", LoopEnd.Killed => "killed", _ => "footage" };
 		Emit(EventKind.AiLine, text: Meta.Say(World, trigger, repeat: why != LoopEnd.Footage));
 	}
 
@@ -248,10 +260,10 @@ public sealed partial class Night
 		FootageClock.Add(GameSeconds);
 	}
 
-	void Emit(EventKind kind, int a = -1, int b = -1, string? text = null)
+	void Emit(EventKind kind, int a = -1, int b = -1, string? text = null, int x = 0, int y = 0)
 	{
 		if (kind == EventKind.AiLine && text == null) return;
-		_events.Add(new SimEvent(kind, a, b, text));
+		_events.Add(new SimEvent(kind, a, b, text, x, y));
 	}
 
 	/** The night's fingerprint: positions, modes, pressure and time. Same commands, same hash. */
@@ -269,9 +281,19 @@ public sealed partial class Night
 			h.Add(a.Facing);
 			h.Add((int)a.Mode);
 			h.Add(a.Suspicion);
+			h.Add(a.Armed ? 1 : 0);
+			h.Add(a.Dead ? 1 : 0);
+			h.Add(a.Target);
+			h.Add(a.AimTimer);
+		}
+		foreach (var g in Guns)
+		{
+			h.Add(g.X);
+			h.Add(g.Y);
 		}
 		h.Add((int)Ghost.Kind);
 		h.Add(Ghost.Index);
+		h.Add(Ghost.Ejected);
 		return h.Value;
 	}
 

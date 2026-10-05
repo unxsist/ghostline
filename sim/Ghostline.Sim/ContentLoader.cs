@@ -94,7 +94,14 @@ public static class ContentLoader
 					with = ids.IndexOf(w.GetString()!);
 					if (with < 0) throw new ContentException(file, $"talk partner '{w.GetString()}' is not a resident");
 				}
-				var route = b.TryGetProperty("route", out var rt) ? rt.EnumerateArray().Select(x => Room(file, x.GetString()!)).ToArray() : [];
+				// Patrol stops: a room id (anywhere in it) or a fixed cell [x, y] on open floor.
+				var route = b.TryGetProperty("route", out var rt) ? rt.EnumerateArray().Select(x =>
+				{
+					if (x.ValueKind == JsonValueKind.String) return new RouteStop(Room(file, x.GetString()!), null);
+					var at = CellOf(x);
+					if (!floor.Open(at) || floor.RoomAt(at) < 0) throw new ContentException(file, $"patrol stop {at} is not open floor in a room");
+					return new RouteStop(floor.RoomAt(at), at);
+				}).ToArray() : [];
 				return new BlockDef(Clock(file, Str(b, "at")), Room(file, Str(b, "room")), act, with, route);
 			}).ToArray();
 			for (var k = 1; k < schedule.Length; k++)

@@ -17,10 +17,16 @@ public sealed partial class Night
 	/** The agent you're in, or null (camera, or nothing yet). */
 	public Agent? Host => Ghost.Kind == HostKind.Agent ? Agents[Ghost.Index] : null;
 
-	/** Where your eyes are: the host's cell or the camera's. */
-	public Cell Eyes => Ghost.Kind == HostKind.Camera ? World.Cameras[Ghost.Index].At : Host?.Cell ?? World.Opening.AgentSpawn;
+	/** Where your eyes are: the host's cell or the camera's (or, thrown out, the body you were in). */
+	public Cell Eyes => Ghost.Kind switch
+	{
+		HostKind.Camera => World.Cameras[Ghost.Index].At,
+		HostKind.Agent => Agents[Ghost.Index].Cell,
+		_ when Ghost.Ejected > 0 => Agents[Ghost.Index].Cell,
+		_ => World.Opening.AgentSpawn,
+	};
 
-	public bool CanHop => Phase == Phase.Night && !Ghost.InBody && Ghost.Kind != HostKind.None && Ghost.HopCooldown == 0;
+	public bool CanHop => Phase == Phase.Night && !Ghost.InBody && (Ghost.Kind != HostKind.None || Ghost.Ejected > 0) && Ghost.HopCooldown == 0;
 
 	/** Everyone and everything you could hop into from where you are. */
 	public List<HopTarget> HopTargets()
@@ -32,7 +38,7 @@ public sealed partial class Night
 			if (!a.Possessable || (Ghost.Kind == HostKind.Agent && a.Index == Ghost.Index)) continue;
 			if (InSight(a.Cell)) list.Add(new HopTarget(HostKind.Agent, a.Index, Odds(a)));
 		}
-		if (Meta.Knows("camnet") && Ghost.Kind == HostKind.Agent)
+		if (Meta.Knows("camnet") && (Ghost.Kind == HostKind.Agent || Ghost.Ejected > 0))
 			for (var c = 0; c < World.Cameras.Length; c++)
 				if (World.Cameras[c].At.ChebyshevTo(Eyes) <= HopRange && Floor.Sees(Eyes, World.Cameras[c].At, OpenDoor))
 					list.Add(new HopTarget(HostKind.Camera, c, HopOdds.Clean));
@@ -68,6 +74,7 @@ public sealed partial class Night
 		switch (c.Kind)
 		{
 			case CommandKind.Move: Steer(c.A, c.B, c.C != 0); break;
+			case CommandKind.Face: Face(c.A); break;
 			case CommandKind.Hop: Hop(c.A); break;
 			case CommandKind.HopCamera: HopCamera(c.A, c.B != 0); break;
 			case CommandKind.Pan:
@@ -83,7 +90,7 @@ public sealed partial class Night
 				if (TerminalInReach(c.A) && c.B >= 0 && c.B < World.Terminals[c.A].Mails.Length) Learn(World.Terminals[c.A].Mails[c.B].Fact);
 				break;
 			case CommandKind.Deflect: Deflect(); break;
-			case CommandKind.Shoot: Shoot(); break;
+			case CommandKind.Attack: Attack(); break;
 			case CommandKind.WatchFootage:
 				var cctv = Array.FindIndex(World.Terminals, t => t.Id == "term_security_cctv");
 				if (cctv >= 0 && TerminalInReach(cctv))
@@ -106,76 +113,152 @@ public sealed partial class Night
 		if (Meta.First("fact")) Emit(EventKind.AiLine, text: Meta.Say(World, "first_fact"));
 	}
 
-	/** Walk the host you're in. Locked doors open for its keycard, or for a code you know. */
-	void Steer(int dx, int dy, bool run)
+	/** Half the side of a body's square, in Q8, and how far off a door's line the corner nudge reaches. */
+	public const int BodyHalf = 56, NudgeReach = 77;
+
+	/** Whether this tick's commands moved or turned your host (the view sends Move every tick). */
+	bool _moved, _faced;
+
+	/** Turn your host to face a direction at once: aiming. Wins over the movement's facing this tick. */
+	void Face(int brads)
 	{
 		if (Host is not { } h || h.Mode != Mode.Possessed) return;
-		dx = Math.Sign(dx);
-		dy = Math.Sign(dy);
-		h.Running = run && !Ghost.InBody;
-		if (dx == 0 && dy == 0)
+		h.Facing = brads & 255;
+		_faced = true;
+	}
+
+	/**
+	 * Move the host you're in: any direction, speed scaled by the stick, instant start and stop.
+	 * Walls slide you along them; door frames nudge you through. Locked doors open for its keycard,
+	 * or for a code you know.
+	 */
+	void Steer(int brads, int magnitude, bool sneak)
+	{
+		if (Host is not { } h || h.Mode != Mode.Possessed) return;
+		_moved = true;
+		var speed = (sneak ? SneakSpeed : HostSpeed) * Math.Clamp(magnitude, 0, 256) / 256;
+		if (speed == 0)
 		{
-			h.Pose = Pose.Idle;
+			Stand(h);
 			return;
 		}
-		var speed = run ? RunSpeed : WalkSpeed;
-		if (dx != 0 && dy != 0) speed = speed * 181 / 256;
-		h.Facing = Dirs.Atan2Brads(dy, dx);
+		h.Running = !sneak;
+		h.Sneaking = sneak;
+		if (!_faced) h.Facing = brads & 255;
 		h.Pose = Pose.Walk;
-		TryMove(h, dx * speed, 0);
-		TryMove(h, 0, dy * speed);
+		var (dx, dy) = Dirs.Step(brads, speed);
+		if (!Slide(h, dx, true)) Nudge(h, dx, true, dy);
+		if (!Slide(h, dy, false)) Nudge(h, dy, false, dx);
 	}
 
-	const int Radius = 64;
-
-	void TryMove(Agent h, int dx, int dy)
+	void Stand(Agent h)
 	{
-		if (dx == 0 && dy == 0) return;
-		var nx = h.X + dx;
-		var ny = h.Y + dy;
-		// the leading corners of the body's square
-		for (var k = -1; k <= 1; k += 2)
-		{
-			var px = dx != 0 ? nx + Math.Sign(dx) * Radius : nx + k * Radius;
-			var py = dy != 0 ? ny + Math.Sign(dy) * Radius : ny + k * Radius;
-			var c = new Cell(px >> 8, py >> 8);
-			if (c == h.Cell) continue;
-			if (!EnterCell(h, c)) return;
-		}
-		h.X = nx;
-		h.Y = ny;
+		h.Pose = Pose.Idle;
+		h.Running = h.Sneaking = false;
 	}
 
-	/** May your host step into this cell? Opens locked doors it has a right (or a code) to. */
-	bool EnterCell(Agent h, Cell c)
+	/**
+	 * Move a body along one axis. A step into something it may not enter stops it flush against it.
+	 * Only the cells the leading edge newly reaches are checked. True if the whole step was taken.
+	 */
+	bool Slide(Agent h, int d, bool alongX)
+	{
+		if (d == 0) return true;
+		var s = Math.Sign(d);
+		var pos = alongX ? h.X : h.Y;
+		var lead = (pos + s * BodyHalf) >> 8;
+		var next = (pos + d + s * BodyHalf) >> 8;
+		if (next != lead && !Reach(h, next, alongX))
+		{
+			pos = s > 0 ? next * 256 - 1 - BodyHalf : (next + 1) * 256 + BodyHalf;
+			if (alongX) h.X = pos;
+			else h.Y = pos;
+			return false;
+		}
+		if (alongX) h.X += d;
+		else h.Y += d;
+		return true;
+	}
+
+	/** May the body's leading edge enter line `line` (a column moving along x, a row along y)? */
+	bool Reach(Agent h, int line, bool alongX)
+	{
+		var side = alongX ? h.Y : h.X;
+		var from = (side - BodyHalf) >> 8;
+		var to = (side + BodyHalf) >> 8;
+		for (var k = from; k <= to; k++)
+		{
+			var c = alongX ? new Cell(line, k) : new Cell(k, line);
+			if (!CanEnter(h, c))
+			{
+				if (Floor.DoorAt(c) >= 0) Denied(h, c);
+				return false;
+			}
+		}
+		for (var k = from; k <= to; k++) EnterCell(h, alongX ? new Cell(line, k) : new Cell(k, line));
+		return true;
+	}
+
+	/**
+	 * The corner nudge: a step blocked by a door frame or a corridor corner, with the opening within
+	 * NudgeReach of lining up, turns into a sideways slide toward the opening's centre line, at up
+	 * to the blocked speed. It never pushes against the way you're steering sideways.
+	 */
+	void Nudge(Agent h, int d, bool alongX, int across)
+	{
+		if (d == 0) return;
+		var s = Math.Sign(d);
+		var line = ((alongX ? h.X : h.Y) + s * (BodyHalf + 1)) >> 8;
+		var side = alongX ? h.Y : h.X;
+		var best = int.MaxValue;
+		for (var k = (side >> 8) - 1; k <= (side >> 8) + 1; k++)
+		{
+			var off = k * 256 + 128 - side;
+			if (Math.Abs(off) > 128 - BodyHalf + NudgeReach || Math.Abs(off) >= Math.Abs(best)) continue;
+			if (across != 0 && off != 0 && Math.Sign(across) != Math.Sign(off)) continue;
+			if (!CanEnter(h, alongX ? new Cell(line, k) : new Cell(k, line))) continue;
+			best = off;
+		}
+		if (best == int.MaxValue || best == 0) return;
+		Slide(h, Math.Sign(best) * Math.Min(Math.Abs(best), Math.Abs(d)), !alongX);
+	}
+
+	/** Could your host step into this cell (no side effects)? Floor, then a lock it has the card or the code for. */
+	bool CanEnter(Agent h, Cell c)
 	{
 		if (!Floor.Open(c)) return false;
 		var d = Floor.DoorAt(c);
 		if (d < 0 || DoorOpen[d] > 0) return true;
 		var door = World.Doors[d];
+		return door.Roles.Contains(h.Role) || (Meta.Knows(door.Code) && !Ghost.InBody && Alert < 60);
+	}
+
+	/** Your host steps into a cell it may enter: a locked door opens for its keycard, or for the code. */
+	void EnterCell(Agent h, Cell c)
+	{
+		var d = Floor.DoorAt(c);
+		if (d < 0 || DoorOpen[d] > 0) return;
+		var door = World.Doors[d];
+		DoorOpen[d] = 2 * TPS;
 		if (door.Roles.Contains(h.Role))
 		{
-			DoorOpen[d] = 2 * TPS;
 			Emit(EventKind.DoorOpen, d, h.Index);
-			return true;
+			return;
 		}
-		if (Meta.Knows(door.Code) && !Ghost.InBody)
-		{
-			if (Alert >= 60)
-			{
-				if (Tick % TPS == 0) Emit(EventKind.Denied, d, text: "LOCKDOWN: keypads disabled");
-				return false;
-			}
-			DoorOpen[d] = 2 * TPS;
-			var code = World.Fact(door.Code)?.Code ?? "????";
-			Emit(EventKind.CodeUsed, d, h.Index, code);
-			Meta.Ingenuity++;
-			if (Meta.First("code")) Emit(EventKind.AiLine, text: Meta.Say(World, "code_used"));
-			Ghost.Crime = true;
-			return true;
-		}
-		if (Tick % TPS == 0) Emit(EventKind.Denied, d, text: "LOCKED");
-		return false;
+		var code = World.Fact(door.Code)?.Code ?? "????";
+		Emit(EventKind.CodeUsed, d, h.Index, code);
+		Meta.Ingenuity++;
+		if (Meta.First("code")) Emit(EventKind.AiLine, text: Meta.Say(World, "code_used"));
+		Ghost.Crime = true;
+	}
+
+	/** A locked door that won't open for your host says why (once a second). */
+	void Denied(Agent h, Cell c)
+	{
+		if (Tick % TPS != 0) return;
+		var d = Floor.DoorAt(c);
+		var lockdown = Meta.Knows(World.Doors[d].Code) && !Ghost.InBody && Alert >= 60;
+		Emit(EventKind.Denied, d, text: lockdown ? "LOCKDOWN: keypads disabled" : "LOCKED");
 	}
 
 	void Hop(int target)
@@ -221,6 +304,7 @@ public sealed partial class Night
 		Release();
 		Ghost.Kind = HostKind.Camera;
 		Ghost.Index = cam;
+		Ghost.Ejected = 0;
 		Ghost.Since = Tick;
 		Ghost.HopCooldown = TPS / 2;
 		Emit(EventKind.Possess, cam, (int)HostKind.Camera);
@@ -254,11 +338,16 @@ public sealed partial class Night
 		Ghost.Struggle = 0;
 		Ghost.Crime = false;
 		Ghost.HopCooldown = TPS / 2;
+		Ghost.Ejected = 0;
 		a.Mode = Mode.Possessed;
 		a.Path.Clear();
 		a.PathAt = 0;
 		a.Suspicion = 0;
 		a.Pose = Pose.Idle;
+		a.Running = false;
+		a.Target = -1;
+		a.AimTimer = 0;
+		a.HasSight = false;
 		Emit(EventKind.Possess, a.Index, (int)HostKind.Agent);
 		if (!quiet && Meta.First("host")) Emit(EventKind.AiLine, text: Meta.Say(World, "first_host"));
 	}
@@ -277,7 +366,7 @@ public sealed partial class Night
 		h.Episode++;
 		h.Dazed = 5 * TPS;
 		h.Pose = Pose.Dazed;
-		h.Running = false;
+		h.Running = h.Sneaking = false;
 		if (h.GapSeverity == 0) Meta.Care++;
 		else if (h.GapSeverity >= 3) Meta.Use++;
 		Emit(EventKind.Unpossess, h.Index, h.GapSeverity);
@@ -314,55 +403,5 @@ public sealed partial class Night
 		}
 		Emit(EventKind.Deflect, h.Index);
 		if (calmed) Meta.Ingenuity++;
-	}
-
-	/** Only an armed host can shoot. It is loud, and the AI is watching. */
-	void Shoot()
-	{
-		if (Host is not { } h || !h.Armed || Ghost.InBody) return;
-		Agent? target = null;
-		long best = long.MaxValue;
-		foreach (var a in Agents)
-		{
-			if (a == h || !a.Present || a.Mode == Mode.Down || a.Kind == AgentKind.Body) continue;
-			var dist = a.Cell.DistSq(h.Cell);
-			if (dist > 12 * 12) continue;
-			var angle = Dirs.Atan2Brads(a.Y - h.Y, a.X - h.X);
-			if (Dirs.AngleDiff(angle, h.Facing) > 24 || !Floor.Sees(h.Cell, a.Cell, OpenDoor)) continue;
-			if (dist < best)
-			{
-				best = dist;
-				target = a;
-			}
-		}
-		Emit(EventKind.Shot, h.Index, target?.Index ?? -1);
-		Emit(EventKind.Noise, h.Index, 16);
-		RaiseAlert(40);
-		Ghost.Crime = true;
-		Meta.Violence += 3;
-		if (target != null)
-		{
-			if (target.Mode == Mode.Possessed && Ghost.Index == target.Index) return;
-			target.Mode = Mode.Down;
-			target.Pose = Pose.Down;
-			target.Path.Clear();
-		}
-		// Everyone who heard it runs for it.
-		foreach (var a in Agents)
-		{
-			if (a.Kind != AgentKind.Resident || a.Mode is not (Mode.Schedule or Mode.Investigate) || a.Cell.ChebyshevTo(h.Cell) > 16) continue;
-			if (a.Role == "security")
-			{
-				a.Mode = Mode.Investigate;
-				a.Watching = h.Index;
-				a.Timer = 15 * TPS;
-				a.Suspicion = 1000;
-				continue;
-			}
-			a.Mode = Mode.Flee;
-			a.Running = true;
-			WalkTo(a, World.Opening.AgentSpawn);
-			Bark(a, a.Def!.Barks.Alarm, 4 * TPS);
-		}
 	}
 }

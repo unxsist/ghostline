@@ -40,12 +40,15 @@ public sealed partial class Night
 		{
 			Activity.Leave => World.Opening.AgentSpawn,
 			Activity.Talk when blk.With >= 0 => TalkSpot(a, blk),
-			Activity.Patrol when blk.Route.Length > 0 => RandomCell(a, blk.Route[0]),
+			Activity.Patrol when blk.Route.Length > 0 => StopCell(a, blk.Route[0]),
 			Activity.Wander or Activity.Clean or Activity.Smoke => RandomCell(a, blk.Room),
 			_ => UseSpot(a, blk.Do, blk.Room),
 		};
 		WalkTo(a, goal);
 	}
+
+	/** Where a patrol stop sends a resident: its fixed cell, or anywhere in its room. */
+	Cell StopCell(Agent a, RouteStop s) => s.At ?? RandomCell(a, s.Room);
 
 	Cell RandomCell(Agent a, int room)
 	{
@@ -100,11 +103,12 @@ public sealed partial class Night
 		return spot;
 	}
 
-	internal void WalkTo(Agent a, Cell goal)
+	/** Path an agent to a cell. `quiet`: a chase, not the authored night, so a dead end isn't a content problem. */
+	internal void WalkTo(Agent a, Cell goal, bool quiet = false)
 	{
 		a.Goal = goal;
 		var path = Floor.Path(a.Cell, goal, c => Passable(a, c));
-		if (path == null && a.Cell != goal) Problems.Add($"{Clock()} {a.Def?.Id ?? a.Name}: no way from {a.Cell} to {goal}");
+		if (path == null && a.Cell != goal && !quiet) Problems.Add($"{Clock()} {a.Def?.Id ?? a.Name}: no way from {a.Cell} to {goal}");
 		a.Path = path ?? [];
 		a.PathAt = 0;
 	}
@@ -143,9 +147,16 @@ public sealed partial class Night
 	void Think(Agent a)
 	{
 		if (a.BarkCooldown > 0) a.BarkCooldown--;
+		if (a.Cooldown > 0) a.Cooldown--;
 		switch (a.Mode)
 		{
-			case Mode.Possessed or Mode.Down or Mode.Scripted:
+			case Mode.Down:
+				if (!a.Dead && a.Kind == AgentKind.Resident && --a.Dazed <= 0) ComeTo(a);
+				return;
+			case Mode.Possessed or Mode.Scripted:
+				return;
+			case Mode.Engage:
+				Engage(a);
 				return;
 			case Mode.Gone:
 				if (a.Kind == AgentKind.Resident) UpdateSchedule(a);
@@ -202,7 +213,7 @@ public sealed partial class Night
 				if (a.Timer == 0) a.Timer = 3 * TPS + Rng.Range(_seed, a.Index, PurposeWait, a.Draws++, 4 * TPS);
 				if (--a.Timer > 0) break;
 				a.RouteAt = (a.RouteAt + 1) % blk.Route.Length;
-				WalkTo(a, RandomCell(a, blk.Route[a.RouteAt]));
+				WalkTo(a, StopCell(a, blk.Route[a.RouteAt]));
 				break;
 			case Activity.Wander or Activity.Clean or Activity.Smoke:
 				a.Pose = a.Act == Activity.Clean ? Pose.Use : Pose.Idle;
@@ -261,7 +272,7 @@ public sealed partial class Night
 		{
 			if (!Passable(a, next))
 			{
-				WalkTo(a, a.Goal);
+				WalkTo(a, a.Goal, quiet: a.Mode is Mode.Engage or Mode.Flee);
 				if (a.Path.Count == 0) a.PathAt = 0;
 				return;
 			}

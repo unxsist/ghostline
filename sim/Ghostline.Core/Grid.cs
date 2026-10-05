@@ -63,6 +63,39 @@ public static class Dirs
 		29, 30, 30, 30, 31, 31, 31, 32, 32,
 	];
 
+	/** Cosine of an angle in brads, in Q8 (-256..256). */
+	public static int Cos(int brads) => Sin(brads + 64);
+
+	/**
+	 * Sine of an angle in brads, in Q8 (-256..256): the mathematical one, positive toward north.
+	 * North is -y on screen, so a step at `b` moves (Cos(b), -Sin(b)); see `Step`.
+	 */
+	public static int Sin(int brads)
+	{
+		var b = brads & 255;
+		var q = b & 63;
+		return (b >> 6) switch
+		{
+			0 => SinTable[q],
+			1 => SinTable[64 - q],
+			2 => -SinTable[q],
+			_ => -SinTable[64 - q],
+		};
+	}
+
+	/** A move of `speed` (Q8) toward `brads`, in screen axes (+y is south), rounded half away from zero. */
+	public static (int Dx, int Dy) Step(int brads, int speed) => (Q8(Cos(brads) * speed), -Q8(Sin(brads) * speed));
+
+	static int Q8(int v) => v >= 0 ? (v + 128) >> 8 : -((-v + 128) >> 8);
+
+	/** sin(i * 90 / 64 degrees) * 256 for i = 0..64 (rounded); generated once, committed as constants. */
+	static readonly int[] SinTable =
+	[
+		0, 6, 13, 19, 25, 31, 38, 44, 50, 56, 62, 68, 74, 80, 86, 92, 98, 104, 109, 115, 121, 126, 132, 137, 142, 147,
+		152, 157, 162, 167, 172, 177, 181, 185, 190, 194, 198, 202, 206, 209, 213, 216, 220, 223, 226, 229, 231, 234,
+		237, 239, 241, 243, 245, 247, 248, 250, 251, 252, 253, 254, 255, 255, 256, 256, 256,
+	];
+
 	/** The absolute difference between two angles in brads (0..128). */
 	public static int AngleDiff(int a, int b)
 	{

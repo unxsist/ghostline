@@ -19,7 +19,7 @@ public class SimTests
 	public void TheContentLoads()
 	{
 		var w = World.Value;
-		Assert.Equal(10, w.Residents.Length);
+		Assert.Equal(15, w.Residents.Length);
 		Assert.Contains(w.Terminals, t => t.Id == "term_security_cctv");
 		foreach (var d in w.Doors) Assert.NotNull(w.Fact(d.Code));
 	}
@@ -48,7 +48,7 @@ public class SimTests
 	public void ANightRepeatsExactly()
 	{
 		static IReadOnlyList<Command> Wiggle(Night n) =>
-			n.Tick % 90 < 45 ? [new Command(CommandKind.Move, 1, 0)] : [new Command(CommandKind.Move, 0, 1)];
+			n.Tick % 90 < 45 ? [new Command(CommandKind.Move, 0, 256)] : [new Command(CommandKind.Move, 192, 256)];
 		var a = Run(new Meta(), Wiggle);
 		var b = Run(new Meta(), Wiggle);
 		Assert.Equal(a.Hash(), b.Hash());
@@ -86,6 +86,30 @@ public class SimTests
 			.Concat(w.Terminals.SelectMany(t => t.Mails.Select(m => m.Fact))).OfType<string>().ToHashSet();
 		foreach (var d in w.Doors) Assert.Contains(d.Code, sources);
 		Assert.Contains("camnet", sources);
+	}
+
+	[Fact]
+	public void EarlyAiLinesOnlyQuoteTheBuilding()
+	{
+		// The bible's lint: in loops 1-3 the AI has no words of its own. Every fragment is verbatim
+		// (case aside) from the rest of content, and nothing stands outside the quotes.
+		var corpus = string.Join("\n", Directory.EnumerateFiles(Repo.Content, "*.jsonc", SearchOption.AllDirectories)
+			.Where(f => Path.GetFileName(f) != "ai_lines.jsonc").Order(StringComparer.Ordinal).Select(File.ReadAllText)).ToLowerInvariant();
+		foreach (var l in World.Value.AiLines.Where(l => l.LoopMax <= 3))
+		{
+			var parts = l.Text.Split('"');
+			Assert.True(parts.Length % 2 == 1, $"{l.Id}: unbalanced quotes");
+			for (var i = 0; i < parts.Length; i++)
+			{
+				if (i % 2 == 0)
+				{
+					Assert.True(string.IsNullOrWhiteSpace(parts[i]), $"{l.Id}: unquoted words '{parts[i]}'");
+					continue;
+				}
+				var core = parts[i].Trim().Trim('.').Trim().ToLowerInvariant();
+				Assert.True(core.Length > 0 && corpus.Contains(core), $"{l.Id}: '{parts[i]}' isn't anywhere in the building's words");
+			}
+		}
 	}
 
 	[Fact]
@@ -127,6 +151,25 @@ public class FloorTests
 		Assert.Equal(128, Dirs.Atan2Brads(0, -5));
 		Assert.Equal(192, Dirs.Atan2Brads(5, 0));
 		Assert.Equal(32, Dirs.Atan2Brads(-5, 5));
+	}
+
+	[Fact]
+	public void TrigIsIntegerAndPointsTheRightWay()
+	{
+		Assert.Equal(256, Dirs.Cos(0));
+		Assert.Equal(0, Dirs.Sin(0));
+		Assert.Equal(256, Dirs.Sin(64));
+		Assert.Equal(-256, Dirs.Cos(128));
+		Assert.Equal((0, -29), Dirs.Step(64, 29));  // north is -y
+		Assert.Equal((0, 29), Dirs.Step(192, 29));
+		Assert.Equal((-29, 0), Dirs.Step(128, 29));
+		Assert.Equal((21, -21), Dirs.Step(32, 29));
+		for (var b = 0; b < 256; b++)
+		{
+			var len2 = Dirs.Cos(b) * Dirs.Cos(b) + Dirs.Sin(b) * Dirs.Sin(b);
+			Assert.InRange(len2, 255 * 255, 257 * 257);
+			Assert.True(Dirs.AngleDiff(Dirs.Atan2Brads(-Dirs.Sin(b), Dirs.Cos(b)), b) <= 1, $"atan2 of the step at {b}");
+		}
 	}
 }
 

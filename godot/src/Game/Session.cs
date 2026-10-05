@@ -188,7 +188,7 @@ public partial class Session : Node
 			else
 			{
 				var (dx, dy) = _view.MapMove(move);
-				_queue.Add(new Command(CommandKind.Move, dx, dy, Input.IsActionPressed(Controls.Run) ? 1 : 0));
+				_queue.Add(new Command(CommandKind.Move, Ghostline.Core.Dirs.Atan2Brads(dy, dx), dx == 0 && dy == 0 ? 0 : 256));
 			}
 			StepOnce();
 		}
@@ -229,7 +229,7 @@ public partial class Session : Node
 		else if (e.IsActionPressed(Controls.Board)) OpenBoard();
 		else if (e.IsActionPressed(Controls.Mesh)) OpenMesh();
 		else if (e.IsActionPressed(Controls.Deflect)) _queue.Add(new Command(CommandKind.Deflect));
-		else if (e.IsActionPressed(Controls.Shoot)) _queue.Add(new Command(CommandKind.Shoot));
+		else if (e.IsActionPressed(Controls.Shoot)) _queue.Add(new Command(CommandKind.Attack));
 		else if (e.IsActionPressed(Controls.Wait)) BeginSkip();
 	}
 

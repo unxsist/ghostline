@@ -1,0 +1,47 @@
+// Noor Haddad: Halcyon Executive Protection, walks the south half of the atrium ring and the bridge.
+// Armed, will 40. Ex-LSS; went private after a raid on Floor 9.
+{
+  "id": "contractor_noor_haddad",
+  "name": "Noor Haddad",
+  "role": "security",
+  "title": "Protection Officer, Halcyon Executive Protection",
+  "implant": true,
+  "will": 40,
+  "armed": true,
+  "look": { "skin": 3, "hair": 4, "hair_color": 0, "outfit": 2, "accent": 4, "build": 1 },
+  "start": "security",
+  "schedule": [
+    { "at": "22:00", "room": "security", "do": "wander" },
+    { "at": "22:20", "room": "ring", "do": "patrol", "route": [[32, 18], [17, 18], [16, 26], [30, 27], [46, 26], [46, 18]] },
+    { "at": "02:20", "room": "break_room", "do": "coffee" },
+    { "at": "02:45", "room": "ring", "do": "patrol", "route": [[32, 18], [17, 18], [16, 26], [30, 27], [46, 26], [46, 18]] }
+  ],
+  "barks": {
+    "idle": [
+      "South ring, clear. North ring, somebody else's problem.",
+      "Masks upstairs, masks on the stairs. Mine's my face.",
+      "The House dims the lights when I pass. I'm taking it personally."
+    ],
+    "gap": [
+      "I was counting steps. Where did my steps go?",
+      "Something stood in me. Don't write that down."
+    ],
+    "suspicious": [
+      "Where are you going? Exactly where?",
+      "Badge up. Now, please."
+    ],
+    "deflect": [
+      "Halcyon business. Keep moving.",
+      "Patrol. I'm allowed. You're asking."
+    ],
+    "alarm": [
+      "Shots! Shots on ninety-nine!",
+      "Halcyon, contact south ring! Moving!"
+    ]
+  },
+  "thoughts": [
+    { "text": "Invoice line 14: 'Floor 99 perimeter, overnight, armed, discreet.' Line 15: 'Discretion.' It's billed separately." },
+    { "text": "Eight years LSS. Then the Floor 9 raid, and I went private. Same badge, same gun, better coffee, nobody's mother on the warrant board." }
+  ],
+  "secret": "She left LSS after a warrant-board raid on Floor 9 and never said what she saw."
+}

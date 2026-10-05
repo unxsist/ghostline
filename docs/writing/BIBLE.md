@@ -247,6 +247,11 @@ them at the gala."
    leverage_ingrid_vasko comes from Pike's thoughts or term_archive. A guard's keycard opens the door.
 3. **Cameras:** camnet comes from Pim's thoughts, term_server, or term_open_office_2 (IT "wiping" the
    credentials while repeating them). Wear cam_security and hop into whoever is inside.
+4. **The loud way:** Sorensen-Vale hired five armed contractors from **Halcyon Executive Protection**
+   to keep Floor 99 closed for the gala. Their cards open Security and Server for the night and their
+   wills are weak (40), so any of them is a clean hop. They shoot whoever starts a fight, after a
+   warning beat, and a gun drops where its owner falls. Vasko kept the detail in her office, door
+   shut, over 22:03.
 
 **Security windows.** Vasko is out from 22:05 to 22:45 (the lobby "service matter") and from 01:30 to
 02:30 (patrol). Varga cleans Security from 00:55 to 01:30 and is the easy camera hop. If you're
@@ -269,8 +274,13 @@ term_server).
 | lourdes_ibarra | Lourdes Ibarra | caterer | 20 | Passed the Nightjar on the stairs. A member of the Choir. |
 | desmond_pike | Desmond Pike | security | 70 | Armed. His break was moved. Can't shoot straight. |
 | ingrid_vasko | Ingrid Vasko | security | 90 | Chief. Brought the cart. Deletes her son from the cameras. |
+| contractor_saskia_lund | Saskia Lund | security | 40 | Halcyon detail lead, posted at the Security door. Bills for six; there are five. |
+| contractor_yusuf_demir | Yusuf Demir | security | 40 | Halcyon. Walks the corridor outside Server and Security. |
+| contractor_mateus_brandt | Mateus Brandt | security | 40 | Halcyon. North ring and the bridge. Afraid of heights. |
+| contractor_noor_haddad | Noor Haddad | security | 40 | Halcyon. South ring and the bridge. Ex-LSS. |
+| contractor_ilya_petrenko | Ilya Petrenko | security | 40 | Halcyon. The open office. Bills his naps as standby. |
 
-**Counts:** 22 facts (7 unlocks, 15 story) and 50 OREAD lines. Schedules assume roughly 20 game minutes
+**Counts:** 22 facts (7 unlocks, 15 story) and 58 OREAD lines. Schedules assume roughly 20 game minutes
 for a walk across the floor at the slice's pace (600 real seconds per night), so talk partners are
 given 25 to 40 minute blocks.
 

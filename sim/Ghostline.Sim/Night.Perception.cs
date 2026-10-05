@@ -26,10 +26,19 @@ public sealed partial class Night
 		return Floor.Sees(o.Cell, c, OpenDoor);
 	}
 
+	/** Whether the agent's role lets it stand in the room it's in. */
+	bool Allowed(Agent h)
+	{
+		var room = Floor.RoomAt(h.Cell);
+		return room < 0 || World.Rooms[room].Allowed.Length == 0 || World.Rooms[room].Allowed.Contains(h.Role);
+	}
+
 	/**
-	 * What one resident notices (5 times a second, staggered): the person you're in being where
-	 * they shouldn't, someone dazed, a body. Each observer only ever changes its own state, from
-	 * what it sees with its own eyes; consequences spread as reports, never by touching others.
+	 * What one resident notices (5 times a second, staggered): someone fair game in an armed guard's
+	 * sights, the person you're in being where they shouldn't, someone dazed, a body. Each observer
+	 * only ever changes its own state, from what it sees with its own eyes; consequences spread as
+	 * reports, never by touching others. (The one mark it leaves on someone else is a guard's verdict
+	 * that an armed trespasser it warned is now fair game.)
 	 */
 	void Perceive(Agent o)
 	{
@@ -37,13 +46,41 @@ public sealed partial class Night
 		if (Phase != Phase.Night) return;
 		var noticed = false;
 
-		if (Host is { } h && !Ghost.InBody && Sees(o, h.Cell))
+		if (o.Armed)
 		{
-			var room = Floor.RoomAt(h.Cell);
-			var allowed = room < 0 || World.Rooms[room].Allowed.Length == 0 || World.Rooms[room].Allowed.Contains(h.Role);
+			// An armed host where its card doesn't open: one warning, then it's fair game.
+			if (Host is { } t && !Ghost.InBody && t.Armed && !t.Hostile(Tick) && !Allowed(t) && Sees(o, t.Cell))
+			{
+				if (o.WarnedAt < 0 || Tick - o.WarnedAt > 10 * TPS)
+				{
+					o.WarnedAt = Tick;
+					Bark(o, o.Def!.Barks.Suspicious, 3 * TPS);
+					Emit(EventKind.Suspicious, o.Index, t.Index);
+				}
+				else if (Tick - o.WarnedAt >= WarnTicks) t.HostileUntil = Tick + HostileTicks;
+			}
+			// Anyone fair game it can see: the one it already has, else the nearest.
+			Agent? foe = null;
+			var best = long.MaxValue;
+			foreach (var a in Agents)
+			{
+				if (a == o || !a.Hostile(Tick) || !Hittable(a) || !Sees(o, a.Cell)) continue;
+				var d = a.Index == o.Target ? -1 : a.Cell.DistSq(o.Cell);
+				if (d >= best) continue;
+				best = d;
+				foe = a;
+			}
+			if (foe != null)
+			{
+				Draw(o, foe);
+				return;
+			}
+		}
+
+		if (o.Mode != Mode.Engage && Host is { } h && !Ghost.InBody && Sees(o, h.Cell))
+		{
 			var gain = 0;
-			if (!allowed) gain += 18;
-			if (h.Running) gain += 8;
+			if (!Allowed(h)) gain += 18;
 			if (Ghost.Struggle > 0) gain += 10; // a body fighting itself looks wrong
 			if (o.Role == "security") gain *= 2;
 			if (gain > 0)
@@ -92,22 +129,39 @@ public sealed partial class Night
 				Emit(EventKind.Suspicious, o.Index, a.Index);
 				if (Meta.First("gap_witnessed")) Emit(EventKind.AiLine, text: Meta.Say(World, "gap_witnessed"));
 			}
-			// A body (anyone shot tonight, not the agent: security was told to expect that one).
-			if (a.Mode == Mode.Down && a.Kind == AgentKind.Resident && !o.ReportedBody && Sees(o, a.Cell))
+			// A body (anyone down tonight, not the agent: security was told to expect that one).
+			if (a.Mode != Mode.Down || a.Kind != AgentKind.Resident) continue;
+			var hunt = o.Armed && a.Dead && o.Mode != Mode.Engage && !_bodies.Contains((o.Index, a.Index));
+			if ((o.ReportedBody && !hunt) || !Sees(o, a.Cell)) continue;
+			if (!o.ReportedBody)
 			{
 				o.ReportedBody = true;
 				RaiseAlert(30);
 				Bark(o, o.Def!.Barks.Alarm, 5 * TPS);
-				if (o.Role != "security")
+				if (o.Role == "security" || o.Armed) Emit(EventKind.Radio, o.Index, a.Index);
+				else
 				{
 					o.Mode = Mode.Flee;
 					o.Running = true;
 					WalkTo(o, SecurityDesk());
 				}
-				else Emit(EventKind.Radio, o.Index, a.Index);
+			}
+			if (hunt)
+			{
+				// A guard goes to the dead, gun out.
+				_bodies.Add((o.Index, a.Index));
+				Hunt(o, a.Cell);
 			}
 		}
 
 		if (!noticed && o.Suspicion > 0) o.Suspicion = Math.Max(0, o.Suspicion - 12);
+	}
+
+	/** An engaged guard keeping its eyes on its target, every tick: in sight right now? It remembers where. */
+	bool Track(Agent o, Agent t)
+	{
+		if (!Sees(o, t.Cell)) return false;
+		o.LastSeen = t.Cell;
+		return true;
 	}
 }

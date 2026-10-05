@@ -15,8 +15,11 @@ public sealed record PropDef(int Index, PropKind Kind, Cell At);
 public sealed record LightDef(Cell At, string Color, int Radius, bool Shadows, bool Flicker);
 public sealed record OpeningDef(Cell AgentSpawn, Cell AgentMark, Cell ShooterSpawn, Cell ShooterMark, Cell ExitUp);
 
+/** A patrol stop: anywhere in a room, or a fixed cell (`At`, with `Room` the room it's in). */
+public readonly record struct RouteStop(int Room, Cell? At);
+
 /** One block of a resident's night: from `AtSec` (game seconds after 22:00) do `Do` in `Room`. */
-public sealed record BlockDef(int AtSec, int Room, Activity Do, int With, int[] Route);
+public sealed record BlockDef(int AtSec, int Room, Activity Do, int With, RouteStop[] Route);
 public sealed record LookDef(int Skin, int Hair, int HairColor, int Outfit, int Accent, int Build);
 public sealed record ThoughtDef(string Text, string? Fact, int AfterSec);
 public sealed record MessageDef(string From, string Subject, string Body, string? Fact);
