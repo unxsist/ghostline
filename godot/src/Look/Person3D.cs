@@ -44,9 +44,10 @@ public partial class Person3D : Node3D
 			m.BoxC("implant", fit.Nape, new Vector3(0.034f, 0.034f, 0.03f), new Color(0.3f, 1f, 1f));
 		}
 		Triangles = m.Triangles;
+		var role = Paint.RoleColour(look.Role);
 		_mesh = new MeshInstance3D
 		{
-			Mesh = m.Commit(Mat),
+			Mesh = m.Commit(k => Mat(k, look.Role, role)),
 			Skin = _sk.CreateSkinFromRestTransforms(),
 			CustomAabb = new Aabb(new Vector3(-1.4f, -0.2f, -1.4f), new Vector3(2.8f, 2.4f, 2.8f)),
 		};
@@ -75,22 +76,20 @@ public partial class Person3D : Node3D
 
 	// ------------------------------------------------------------------ shared materials
 
-	static readonly Dictionary<string, Material> Mats = [];
+	static readonly Dictionary<(string, string), Material> Mats = [];
 
-	static Material Mat(string key)
+	/** Painted flat; clothes ("cloth") are dyed in the role's colour, everything else keeps its own. */
+	static Material Mat(string key, string roleId, Color role)
 	{
-		if (Mats.TryGetValue(key, out var m)) return m;
+		if (Mats.TryGetValue((key, roleId), out var m)) return m;
 		m = key switch
 		{
-			"skin" => Shaders.Solid(0.55f, 0.45f, emit: 0.08f, rim: 0.16f),
-			"hair" => Shaders.Solid(0.45f, 0.55f, emit: 0.02f, rim: 0.2f),
-			"gloss" => Shaders.Solid(0.32f, 0.55f, emit: 0.01f, metal: 0.1f, rim: 0.18f),
-			"pale" => Shaders.Solid(0.35f, 0.6f, emit: 0.16f, rim: 0.15f),
-			"emit" => Shaders.Emit(2.6f),
+			"emit" => Paint.Person(role, 0f, emit: 1.3f),
 			"implant" => ImplantMat,
-			_ => Shaders.Solid(0.78f, 0.35f, emit: 0.015f, rim: 0.14f),
+			"skin" or "hair" or "gloss" or "pale" => Paint.Person(role, 0f),
+			_ => Paint.Person(role, 1f),
 		};
-		Mats[key] = m;
+		Mats[(key, roleId)] = m;
 		return m;
 	}
 
@@ -161,7 +160,7 @@ public partial class Person3D : Node3D
 		if (_gun == null)
 		{
 			if (!on) return;
-			var dark = new StandardMaterial3D { AlbedoColor = new Color(0.04f, 0.04f, 0.05f), Roughness = 0.3f, Metallic = 0.6f };
+			var dark = new StandardMaterial3D { AlbedoColor = new Color(0.1f, 0.1f, 0.12f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
 			_gun = new BoneAttachment3D { BoneIdx = (int)Bone.HandR };
 			_sk.AddChild(_gun);
 			var body = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.045f, 0.07f, 0.24f) }, MaterialOverride = dark, Position = new Vector3(0, -0.06f, 0.08f) };

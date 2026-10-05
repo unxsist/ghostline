@@ -20,10 +20,11 @@ namespace Ghostline.View;
 public partial class WorldView : Control
 {
 	public const int Px = 16;
-	public const float PxPerMetre = 32f;
-	public const float Pitch = 55f;
-	/** Straight on: the camera looks north, so walls and corridors are exact pixel rows and columns. */
-	public const float Yaw = 0f;
+	/** Isometric, the pixel-art way: a metre along the floor is 24 pixels across and 12 down (2:1 lines). */
+	public const float PxPerMetre = 33.941125f;
+	public const float Pitch = 30f;
+	/** The camera looks north-west: back walls are the north and west walls of every room. */
+	public const float Yaw = 45f;
 	/** How far back the camera sits along its view (metres): just clear of everything in the room. */
 	const float Back = 20f;
 	const float Texel = 1f / PxPerMetre;
@@ -99,13 +100,8 @@ public partial class WorldView : Control
 		_root.AddChild(new WorldEnvironment { Environment = env });
 		_cam = new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 12, Far = 300, Near = 0.05f };
 		_root.AddChild(_cam);
-		_post = Shaders.Post();
-		// Look-dev: --stops <n> sets the light's step size, --postbands steps the final colour instead, --nobands neither.
-		var stops = Main.Args.TryGetValue("stops", out var st) ? float.Parse(st, System.Globalization.CultureInfo.InvariantCulture) : 1.5f;
-		if (Main.Args.ContainsKey("nobands")) stops = 0;
-		var post = Main.Args.ContainsKey("postbands");
-		RenderingServer.GlobalShaderParameterSet("light_stops", post ? 0f : stops);
-		_post.SetShaderParameter("stops", post ? stops : 0f);
+		_post = Paint.Post();
+		RenderingServer.GlobalShaderParameterSet("light_stops", 0f);
 		_cam.AddChild(new MeshInstance3D
 		{
 			Mesh = new QuadMesh { Size = new Vector2(2, 2) }, MaterialOverride = _post, ExtraCullMargin = 16384,
@@ -167,32 +163,20 @@ public partial class WorldView : Control
 		}
 	}
 
-	/**
-	 * Light that stays crisp when magnified: no glow, no fog, no bounce light, no screen-space
-	 * reflections (all of them smear); the post pass draws the halos and the haze in hard steps
-	 * instead. Only tight AO, at full resolution.
-	 */
+	/** Painted, not lit: the colours on screen are the colours in the paint, straight through. */
 	static Godot.Environment MakeEnvironment() => new()
 	{
 		BackgroundMode = Godot.Environment.BGMode.Color,
-		BackgroundColor = new Color(0.008f, 0.01f, 0.02f),
+		BackgroundColor = Paint.Background,
 		AmbientLightSource = Godot.Environment.AmbientSource.Color,
-		AmbientLightColor = new Color(0.25f, 0.3f, 0.55f),
+		AmbientLightColor = Colors.White,
 		AmbientLightEnergy = 1.0f,
-		TonemapMode = Godot.Environment.ToneMapper.Agx,
-		TonemapExposure = 1.45f,
+		TonemapMode = Godot.Environment.ToneMapper.Linear,
 		GlowEnabled = false,
-		SsaoEnabled = true,
-		SsaoRadius = 0.5f,
-		SsaoIntensity = 1.6f,
-		SsaoDetail = 0f,
-		SsaoSharpness = 1f,
+		SsaoEnabled = false,
 		SsilEnabled = false,
 		SsrEnabled = false,
 		VolumetricFogEnabled = false,
-		AdjustmentEnabled = true,
-		AdjustmentContrast = 1.08f,
-		AdjustmentSaturation = 1.2f,
 	};
 
 	public static Vector2 CellCentre(Cell c) => new(c.X * Px + Px / 2, c.Y * Px + Px / 2);
@@ -351,18 +335,10 @@ public partial class WorldView : Control
 		return n > 0 ? new Vector3(sx / n, 0, sz / n) : new Vector3(f.W / 2f, 0, f.H / 2f);
 	}
 
-	/** A gun going off: a hard white light for a moment, and the room jumps. */
-	public void MuzzleFlash(Vector3 at)
-	{
-		var light = new OmniLight3D { Position = at + new Vector3(0, 1.4f, 0), LightColor = new Color(1f, 0.93f, 0.8f), LightEnergy = 4f, OmniRange = 3.5f };
-		_root.AddChild(light);
-		var tw = light.CreateTween();
-		tw.TweenProperty(light, "light_energy", 0f, 0.1f);
-		tw.TweenCallback(Callable.From(light.QueueFree));
-		Shake(1f);
-	}
+	/** A gun going off: the room jumps (the tracer and the ring are drawn by the caller). */
+	public void MuzzleFlash(Vector3 at) => Shake(1f);
 
-	static readonly StandardMaterial3D GunMat = new() { AlbedoColor = new Color(0.05f, 0.05f, 0.06f), Roughness = 0.35f, Metallic = 0.6f };
+	static readonly StandardMaterial3D GunMat = new() { AlbedoColor = new Color(0.12f, 0.12f, 0.15f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
 
 	/** Guns on the floor, where their owners fell: dark metal, turned a little each. */
 	void Guns(Night n)
