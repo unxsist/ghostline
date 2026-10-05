@@ -15,6 +15,7 @@ namespace Ghostline;
  *   --keys <script>       for captures: "f:action[:hold],..." presses an input action at frame f
  *   --tour <dir>          for look-dev: visit the key spots and save one shot of each into dir
  *   --shots f1,f2,...     with --shot x.png: save x_f1.png, x_f2.png... at those frames, then quit
+ *   --render-audio <dir>  write every sound and stem as WAV and quit; --music-debug prints the score's state
  */
 public partial class Main : Node
 {

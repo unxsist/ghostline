@@ -23,6 +23,7 @@ public partial class Session : Node
 	WorldView _view = null!;
 	Hud _hud = null!;
 	Sfx _sfx = null!;
+	Music _music = null!;
 	State _state = State.Title;
 	double _acc;
 	readonly List<Command> _queue = [];
@@ -52,6 +53,9 @@ public partial class Session : Node
 		AddChild(_hud);
 		_sfx = new Sfx();
 		AddChild(_sfx);
+		_music = new Music();
+		AddChild(_music);
+		_music.Start();
 		_view.Lightning += () => _sfx.Play("thunder", -3, 0.8f + GD.Randf() * 0.4f);
 
 		if (Main.Args.ContainsKey("loop")) _meta.Loop = int.Parse(Main.Args["loop"]);
@@ -118,6 +122,7 @@ public partial class Session : Node
 	/** The AI catches your mind as you die: the world drops into the mesh, and you're carried into the nearest head. */
 	void Caught()
 	{
+		_hud.SetWorldUiVisible(true);
 		_view.FocusOverride = null;
 		_view.Zoom(1f);
 		Objective(_meta.FootageFound
@@ -159,6 +164,10 @@ public partial class Session : Node
 		}
 		_view.Sync(dt, _state == State.Aim);
 		_hud.Sync(_night, _view, dt);
+		// The score follows the pressure: calm, uneasy, then the drums; it sinks when time freezes.
+		_music.SetIntensity(_night.PurgeTicks >= 0 ? 1f : _night.Phase != Phase.Night ? 0f : Math.Max(_night.Alert / 100f, _night.Trace / 160f));
+		_music.SetFrozen(_state == State.Aim);
+		_music.SetDucked(_hud.Card.Visible || _state == State.Footage);
 		Hints();
 		_eyes3 = EyesNow();
 	}
@@ -541,6 +550,7 @@ public partial class Session : Node
 					if (_night.Phase == Phase.Night && _shotSeen)
 					{
 						_sfx.Play(e.B == (int)HostKind.Camera ? "land" : "hop");
+						_music.Stinger("hop");
 						_view.Glitch(0.8f);
 						_view.Overlay.Beam(_eyes3, EyesNow(), new Color(0.35f, 1f, 1f), 0.35f);
 						Tip("hop", "Every hop leaves a TRACE. With the floor on ALERT and your trace high, the mesh purges you and the night starts over.", 1.5);
@@ -565,6 +575,7 @@ public partial class Session : Node
 						_hud.Comms("");
 						Interrupt();
 						_view.Hurt(1f);
+						_hud.SetWorldUiVisible(false);
 						Engine.TimeScale = 0.25;
 						GetTree().CreateTimer(1.8, true, false, true).Timeout += () =>
 						{
@@ -598,7 +609,7 @@ public partial class Session : Node
 					break;
 				case EventKind.CodeUsed:
 					_hud.Toast($"Keypad: {e.Text}", Hud.Cyan);
-					_sfx.Play("keypad");
+					_sfx.Play("keypad:" + e.Text);
 					break;
 				case EventKind.Denied when e.Text != null:
 					_hud.Toast(e.Text, Hud.Dim);
@@ -621,6 +632,7 @@ public partial class Session : Node
 				case EventKind.PurgeWarning:
 					_hud.Toast("MESH PURGE: they're sweeping for your signal. Stop hopping, go quiet.", Hud.Red);
 					_sfx.Play("purge");
+					_music.Stinger("purge");
 					_view.Glitch(1.5f);
 					Interrupt("");
 					break;
@@ -660,7 +672,7 @@ public partial class Session : Node
 
 	void DeathCard()
 	{
-		_sfx.Play("card");
+		_music.Stinger("death");
 		var b = _def.Briefing;
 		_hud.Card.Show("22:03", [$"[i]{b.LastWords}[/i]", .. b.DeathCard], Caught, "press any key");
 	}
@@ -670,7 +682,8 @@ public partial class Session : Node
 		var end = (LoopEnd)why;
 		if (end == LoopEnd.Footage) return;
 		var title = end == LoopEnd.Purged ? "PURGED" : "05:00";
-		_sfx.Play("card");
+		if (end == LoopEnd.Dawn) _music.Stinger("dawn");
+		else _sfx.Play("card");
 		var lines = new List<string> { end == LoopEnd.Purged ? "The mesh found you and burned you out." : "The AI wakes. The arcology holds its breath. Then it is 22:00 again." };
 		lines.AddRange(_def.Briefing.LoopCard.Select(l => l.Replace("{loop}", (_meta.Loop + 1).ToString())));
 		lines.Add($"[color=#73f2ff]You keep what you learned: {_meta.Known.Count} facts.[/color]");
@@ -691,6 +704,7 @@ public partial class Session : Node
 		_view.SetReplay(true);
 		_hud.SetWorldUiVisible(false);
 		_sfx.Hum(false);
+		_music.Stinger("footage");
 	}
 
 	void Footage()

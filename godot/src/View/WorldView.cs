@@ -298,7 +298,7 @@ public partial class WorldView : Control
 	/** A gun going off: a hard white light for a moment, and the room jumps. */
 	public void MuzzleFlash(Vector3 at)
 	{
-		var light = new OmniLight3D { Position = at + new Vector3(0, 1.4f, 0), LightColor = new Color(1f, 0.85f, 0.6f), LightEnergy = 18f, OmniRange = 9f, ShadowEnabled = true, LightVolumetricFogEnergy = 3f };
+		var light = new OmniLight3D { Position = at + new Vector3(0, 1.4f, 0), LightColor = new Color(1f, 0.85f, 0.6f), LightEnergy = 7f, OmniRange = 6f, ShadowEnabled = true, LightVolumetricFogEnergy = 0.6f };
 		_root.AddChild(light);
 		var tw = light.CreateTween();
 		tw.TweenProperty(light, "light_energy", 0f, 0.18f);

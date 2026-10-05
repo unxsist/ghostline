@@ -379,8 +379,8 @@ public static class Shaders
 			vec2 q = SCREEN_UV - 0.5;
 			c *= 1.0 - dot(q, q) * 0.9;
 			if (hurt > 0.0) {
-				float edge2 = smoothstep(0.05, 0.35, dot(q, q));
-				c = mix(c, vec3(0.9, 0.05, 0.08) * (0.4 + 0.6 * dot(c, vec3(0.33))), clamp(hurt * edge2 * 1.6, 0.0, 0.85));
+				float edge2 = smoothstep(0.12, 0.45, dot(q, q));
+				c = mix(c, vec3(0.75, 0.04, 0.07) * (0.35 + 0.65 * dot(c, vec3(0.33))), clamp(hurt * edge2 * 1.2, 0.0, 0.6));
 				c += vec3(1.0, 0.9, 0.8) * max(hurt - 0.85, 0.0) * 3.0;
 			}
 

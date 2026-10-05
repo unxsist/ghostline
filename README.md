@@ -25,6 +25,13 @@ Every push to `main` builds macOS, Windows and Linux: see the **latest** release
 - **Windows**: unzip and run `GHOSTLINE.exe` (SmartScreen: More info → Run anyway).
 - **Linux**: unzip and run `./GHOSTLINE.x86_64`.
 
+## Controls
+
+Keyboard and mouse or a gamepad: WASD / stick to walk your host, Space / X to aim a hop (the
+night freezes while you choose), Tab / Y to read your host's mind, E / A to use a terminal,
+M / RB for the camera mesh, C / Back for the case board, Esc / Start for help. F11 or Alt+Enter
+toggles fullscreen; F3 shows the frame rate.
+
 ## Build it yourself
 
 ```bash
