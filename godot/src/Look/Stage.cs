@@ -414,9 +414,9 @@ public partial class Stage : Node3D
 		{
 			var (color, energy) = l.Color switch
 			{
-				"warm" => (new Color(1.0f, 0.62f, 0.3f), 22f),
+				"warm" => (new Color(1.0f, 0.62f, 0.3f), 17f),
 				"dim" => (new Color(0.55f, 0.62f, 0.95f), 16f),
-				"server" => (new Color(0.2f, 0.6f, 1.0f), 34f),
+				"server" => (new Color(0.2f, 0.6f, 1.0f), 20f),
 				"green" => (new Color(0.35f, 1.0f, 0.55f), 26f),
 				"neon" => (new Color(1.0f, 0.3f, 0.85f), 6f),
 				_ => (new Color(0.8f, 0.88f, 1.0f), 30f),
@@ -452,7 +452,7 @@ public partial class Stage : Node3D
 			switch (p.Kind.Id)
 			{
 				case "desk_exec":
-					AddChild(new OmniLight3D { Position = new Vector3(p.At.X + p.Kind.W - 0.35f, 1.3f, p.At.Y + 0.3f), LightColor = new Color(1f, 0.7f, 0.38f), LightEnergy = 2.2f, OmniRange = 3.2f, ShadowEnabled = true, LightVolumetricFogEnergy = 0.15f });
+					AddChild(new OmniLight3D { Position = new Vector3(p.At.X + p.Kind.W - 0.35f, 1.3f, p.At.Y + 0.3f), LightColor = new Color(1f, 0.7f, 0.38f), LightEnergy = 1.3f, OmniRange = 3.2f, ShadowEnabled = true, LightVolumetricFogEnergy = 0.15f });
 					break;
 				case "desk":
 				case "reception_desk":
@@ -470,7 +470,7 @@ public partial class Stage : Node3D
 					AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.3f, 1.0f), LightColor = new Color(0.4f, 1f, 0.7f), LightEnergy = 2f, OmniRange = 4f, LightVolumetricFogEnergy = 0.15f });
 					break;
 				case "server_rack":
-					if ((p.At.X + p.At.Y) % 4 == 3) AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.2f, 0.9f), LightColor = new Color(0.25f, 0.6f, 1f), LightEnergy = 1.2f, OmniRange = 2.5f });
+					if ((p.At.X + p.At.Y) % 4 == 3) AddChild(new OmniLight3D { Position = c + new Vector3(0, 1.2f, 0.9f), LightColor = new Color(0.25f, 0.6f, 1f), LightEnergy = 0.6f, OmniRange = 2.5f });
 					break;
 			}
 		}

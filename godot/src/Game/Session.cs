@@ -122,7 +122,7 @@ public partial class Session : Node
 		_view.Zoom(1f);
 		Objective(_meta.FootageFound
 			? "Find the dark guest. They went up to the gala."
-			: "Find out who shot you. Security keeps tonight's camera archive (east corridor).");
+			: "Find out who shot you. Security, east corridor, keeps the camera archive.");
 		if (_night.Host is { } host) Tip("host", $"You're inside {host.Name}. Walk them with WASD. Tab reads their mind.");
 		var body = _night.Agents[_night.BodyIndex];
 		_view.MeshPulse(1.6f);
@@ -349,7 +349,7 @@ public partial class Session : Node
 	void Objective(string text)
 	{
 		_objective = text;
-		_hud.Comms($"▸ {text}");
+		_hud.Objective(text);
 	}
 
 	/** A one-time nudge, the first time something matters. */

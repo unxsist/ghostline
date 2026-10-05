@@ -67,6 +67,20 @@ public partial class Hud : CanvasLayer
 		_status = new StatusPanel { Position = new Vector2(8, 8) };
 		_world.AddChild(_status);
 
+		_objective = new VBoxContainer { Position = new Vector2(8, 68), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_objective.AddThemeConstantOverride("separation", 2);
+		var head = Text("OBJECTIVE", 10, Skin.Amber);
+		head.AddThemeFontOverride("font", PixelFont.Micro);
+		_objective.AddChild(head);
+		_objectiveText = Text("", 12, Skin.Ink);
+		_objectiveText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		_objectiveText.CustomMinimumSize = new Vector2(132, 0);
+		_objectiveText.AddThemeColorOverride("font_shadow_color", Skin.Shadow);
+		_objectiveText.AddThemeConstantOverride("shadow_offset_x", 1);
+		_objectiveText.AddThemeConstantOverride("shadow_offset_y", 1);
+		_objective.AddChild(_objectiveText);
+		_world.AddChild(_objective);
+
 		_comms = new CommsPanel { Visible = false };
 		_comms.SetAnchorsPreset(Control.LayoutPreset.CenterTop);
 		_comms.OffsetTop = 8;
@@ -210,6 +224,16 @@ public partial class Hud : CanvasLayer
 	}
 
 	public void Comms(string s) => _comms.Say(s);
+
+	/** The standing goal, under the clock (empty hides it). */
+	public void Objective(string s)
+	{
+		_objectiveText.Text = s;
+		_objective.Visible = s != "";
+	}
+
+	VBoxContainer _objective = null!;
+	Label _objectiveText = null!;
 
 	public void Bubble(int agent, string text, Color col)
 	{
