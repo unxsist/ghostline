@@ -319,6 +319,7 @@ public static class Paint
 		uniform vec3 role : source_color = vec3(0.3, 0.5, 0.9);
 		uniform float dye = 0.0;
 		uniform float emit = 0.0;
+		uniform bool has_map = false;
 		varying vec3 wnrm;
 		varying vec3 feet;
 		void vertex() {
@@ -336,7 +337,7 @@ public static class Paint
 				vec3 key = normalize(vec3(-0.35, 0.8, 0.5));
 				float k = dot(wnrm, key);
 				float tone = k > 0.35 ? 1.0 : k > -0.15 ? 0.8 : 0.62;
-				ALBEDO = lin(c) * tone * painted(feet, vec3(0.0));
+				ALBEDO = lin(c) * tone * (has_map ? painted(feet, vec3(0.0)) : vec3(1.0));
 			}
 		}
 		""";
@@ -449,6 +450,8 @@ public static class Paint
 		m.SetShaderParameter("role", role);
 		m.SetShaderParameter("dye", dye);
 		m.SetShaderParameter("emit", emit);
+		// Without a baked map (the look-dev lineup), people stand in plain light.
+		m.SetShaderParameter("has_map", _map != null);
 		return m;
 	}
 
