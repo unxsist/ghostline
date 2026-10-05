@@ -43,7 +43,6 @@ public sealed partial class Night
 			var allowed = room < 0 || World.Rooms[room].Allowed.Length == 0 || World.Rooms[room].Allowed.Contains(h.Role);
 			var gain = 0;
 			if (!allowed) gain += 18;
-			if (h.Running) gain += 8;
 			if (Ghost.Struggle > 0) gain += 10; // a body fighting itself looks wrong
 			if (o.Role == "security") gain *= 2;
 			if (gain > 0)

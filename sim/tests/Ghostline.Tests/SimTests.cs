@@ -48,7 +48,7 @@ public class SimTests
 	public void ANightRepeatsExactly()
 	{
 		static IReadOnlyList<Command> Wiggle(Night n) =>
-			n.Tick % 90 < 45 ? [new Command(CommandKind.Move, 1, 0)] : [new Command(CommandKind.Move, 0, 1)];
+			n.Tick % 90 < 45 ? [new Command(CommandKind.Move, 0, 256)] : [new Command(CommandKind.Move, 192, 256)];
 		var a = Run(new Meta(), Wiggle);
 		var b = Run(new Meta(), Wiggle);
 		Assert.Equal(a.Hash(), b.Hash());

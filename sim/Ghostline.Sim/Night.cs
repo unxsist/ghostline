@@ -16,7 +16,8 @@ public sealed partial class Night
 	public const int ShooterAppears = 120;    // 22:02:00
 	public const int FootageFrom = 115, FootageTo = 205;
 	public const int DawnAt = 7 * 3600;       // 05:00
-	public const int WalkSpeed = 12, RunSpeed = 22, SneakSpeed = 7; // 1/256 cell per tick
+	/** Speeds in 1/256 cell per tick: residents walk and run; your hosts move at HostSpeed, or sneak. */
+	public const int WalkSpeed = 12, RunSpeed = 29, HostSpeed = 29, SneakSpeed = 12;
 
 	public WorldDef World { get; }
 	public Meta Meta { get; }
@@ -130,7 +131,9 @@ public sealed partial class Night
 		Tick++;
 		TimeQ += Phase == Phase.Opening ? _openingRate : _nightRate;
 		if (Phase == Phase.Opening) Opening();
+		_moved = _faced = false;
 		foreach (var c in commands) Apply(c);
+		if (!_moved && Host is { Pose: Pose.Walk } still) Stand(still);
 		StruggleTick();
 		for (var i = 0; i < Agents.Count; i++) Think(Agents[i]);
 		for (var i = 0; i < Agents.Count; i++) Move(Agents[i]);

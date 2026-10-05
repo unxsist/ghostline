@@ -188,7 +188,7 @@ public partial class Session : Node
 			else
 			{
 				var (dx, dy) = _view.MapMove(move);
-				_queue.Add(new Command(CommandKind.Move, dx, dy, Input.IsActionPressed(Controls.Run) ? 1 : 0));
+				_queue.Add(new Command(CommandKind.Move, Ghostline.Core.Dirs.Atan2Brads(dy, dx), dx == 0 && dy == 0 ? 0 : 256));
 			}
 			StepOnce();
 		}

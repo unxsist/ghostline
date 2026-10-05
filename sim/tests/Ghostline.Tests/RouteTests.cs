@@ -33,11 +33,7 @@ public class RouteTests
 			var path = n.Floor.Path(h.Cell, goal, c => n.Floor.Open(c) && (n.Floor.DoorAt(c) is var d && (d < 0 || n.Meta.Knows(World.Value.Doors[d].Code) || World.Value.Doors[d].Roles.Contains(h.Role))));
 			if (path == null || path.Count == 0) return false;
 			var next = path[0];
-			var tx = next.X * 256 + 128;
-			var ty = next.Y * 256 + 128;
-			var dx = Math.Abs(tx - h.X) > 20 ? Math.Sign(tx - h.X) : 0;
-			var dy = Math.Abs(ty - h.Y) > 20 ? Math.Sign(ty - h.Y) : 0;
-			n.Step([new Command(CommandKind.Move, dx, dy)]);
+			n.Step([new Command(CommandKind.Move, Dirs.Atan2Brads(next.Y * 256 + 128 - h.Y, next.X * 256 + 128 - h.X), 256)]);
 		}
 		return n.Host!.Cell == goal;
 	}

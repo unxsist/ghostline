@@ -29,6 +29,8 @@ public sealed class Agent
 	public Pose Pose;
 	public Mode Mode;
 	public bool Running;
+	/** Your host is moving quietly (the view plays softer steps). */
+	public bool Sneaking;
 
 	public int Block = -1;
 	public Activity Act;
@@ -62,8 +64,13 @@ public sealed class Agent
 
 public enum CommandKind
 {
-	/** A = dx, B = dy (-1..1), C = 1 to run. Sent every tick a direction is held. */
+	/**
+	 * A = direction in brads (0..255), B = magnitude 0..256 (0 stands still; speed scales linearly),
+	 * C = 1 to sneak. Sent every tick. Facing follows the movement unless a Face arrives that tick.
+	 */
 	Move,
+	/** A = brads: your host turns to face it at once (aim). */
+	Face,
 	/** A = agent index. */
 	Hop,
 	/** A = camera index, from your current host (sight) or through the mesh (B = 1). */

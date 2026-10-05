@@ -68,6 +68,7 @@ public sealed partial class Night
 		switch (c.Kind)
 		{
 			case CommandKind.Move: Steer(c.A, c.B, c.C != 0); break;
+			case CommandKind.Face: Face(c.A); break;
 			case CommandKind.Hop: Hop(c.A); break;
 			case CommandKind.HopCamera: HopCamera(c.A, c.B != 0); break;
 			case CommandKind.Pan:
@@ -106,76 +107,152 @@ public sealed partial class Night
 		if (Meta.First("fact")) Emit(EventKind.AiLine, text: Meta.Say(World, "first_fact"));
 	}
 
-	/** Walk the host you're in. Locked doors open for its keycard, or for a code you know. */
-	void Steer(int dx, int dy, bool run)
+	/** Half the side of a body's square, in Q8, and how far off a door's line the corner nudge reaches. */
+	public const int BodyHalf = 56, NudgeReach = 77;
+
+	/** Whether this tick's commands moved or turned your host (the view sends Move every tick). */
+	bool _moved, _faced;
+
+	/** Turn your host to face a direction at once: aiming. Wins over the movement's facing this tick. */
+	void Face(int brads)
 	{
 		if (Host is not { } h || h.Mode != Mode.Possessed) return;
-		dx = Math.Sign(dx);
-		dy = Math.Sign(dy);
-		h.Running = run && !Ghost.InBody;
-		if (dx == 0 && dy == 0)
+		h.Facing = brads & 255;
+		_faced = true;
+	}
+
+	/**
+	 * Move the host you're in: any direction, speed scaled by the stick, instant start and stop.
+	 * Walls slide you along them; door frames nudge you through. Locked doors open for its keycard,
+	 * or for a code you know.
+	 */
+	void Steer(int brads, int magnitude, bool sneak)
+	{
+		if (Host is not { } h || h.Mode != Mode.Possessed) return;
+		_moved = true;
+		var speed = (sneak ? SneakSpeed : HostSpeed) * Math.Clamp(magnitude, 0, 256) / 256;
+		if (speed == 0)
 		{
-			h.Pose = Pose.Idle;
+			Stand(h);
 			return;
 		}
-		var speed = run ? RunSpeed : WalkSpeed;
-		if (dx != 0 && dy != 0) speed = speed * 181 / 256;
-		h.Facing = Dirs.Atan2Brads(dy, dx);
+		h.Running = !sneak;
+		h.Sneaking = sneak;
+		if (!_faced) h.Facing = brads & 255;
 		h.Pose = Pose.Walk;
-		TryMove(h, dx * speed, 0);
-		TryMove(h, 0, dy * speed);
+		var (dx, dy) = Dirs.Step(brads, speed);
+		if (!Slide(h, dx, true)) Nudge(h, dx, true, dy);
+		if (!Slide(h, dy, false)) Nudge(h, dy, false, dx);
 	}
 
-	const int Radius = 64;
-
-	void TryMove(Agent h, int dx, int dy)
+	void Stand(Agent h)
 	{
-		if (dx == 0 && dy == 0) return;
-		var nx = h.X + dx;
-		var ny = h.Y + dy;
-		// the leading corners of the body's square
-		for (var k = -1; k <= 1; k += 2)
-		{
-			var px = dx != 0 ? nx + Math.Sign(dx) * Radius : nx + k * Radius;
-			var py = dy != 0 ? ny + Math.Sign(dy) * Radius : ny + k * Radius;
-			var c = new Cell(px >> 8, py >> 8);
-			if (c == h.Cell) continue;
-			if (!EnterCell(h, c)) return;
-		}
-		h.X = nx;
-		h.Y = ny;
+		h.Pose = Pose.Idle;
+		h.Running = h.Sneaking = false;
 	}
 
-	/** May your host step into this cell? Opens locked doors it has a right (or a code) to. */
-	bool EnterCell(Agent h, Cell c)
+	/**
+	 * Move a body along one axis. A step into something it may not enter stops it flush against it.
+	 * Only the cells the leading edge newly reaches are checked. True if the whole step was taken.
+	 */
+	bool Slide(Agent h, int d, bool alongX)
+	{
+		if (d == 0) return true;
+		var s = Math.Sign(d);
+		var pos = alongX ? h.X : h.Y;
+		var lead = (pos + s * BodyHalf) >> 8;
+		var next = (pos + d + s * BodyHalf) >> 8;
+		if (next != lead && !Reach(h, next, alongX))
+		{
+			pos = s > 0 ? next * 256 - 1 - BodyHalf : (next + 1) * 256 + BodyHalf;
+			if (alongX) h.X = pos;
+			else h.Y = pos;
+			return false;
+		}
+		if (alongX) h.X += d;
+		else h.Y += d;
+		return true;
+	}
+
+	/** May the body's leading edge enter line `line` (a column moving along x, a row along y)? */
+	bool Reach(Agent h, int line, bool alongX)
+	{
+		var side = alongX ? h.Y : h.X;
+		var from = (side - BodyHalf) >> 8;
+		var to = (side + BodyHalf) >> 8;
+		for (var k = from; k <= to; k++)
+		{
+			var c = alongX ? new Cell(line, k) : new Cell(k, line);
+			if (!CanEnter(h, c))
+			{
+				if (Floor.DoorAt(c) >= 0) Denied(h, c);
+				return false;
+			}
+		}
+		for (var k = from; k <= to; k++) EnterCell(h, alongX ? new Cell(line, k) : new Cell(k, line));
+		return true;
+	}
+
+	/**
+	 * The corner nudge: a step blocked by a door frame or a corridor corner, with the opening within
+	 * NudgeReach of lining up, turns into a sideways slide toward the opening's centre line, at up
+	 * to the blocked speed. It never pushes against the way you're steering sideways.
+	 */
+	void Nudge(Agent h, int d, bool alongX, int across)
+	{
+		if (d == 0) return;
+		var s = Math.Sign(d);
+		var line = ((alongX ? h.X : h.Y) + s * (BodyHalf + 1)) >> 8;
+		var side = alongX ? h.Y : h.X;
+		var best = int.MaxValue;
+		for (var k = (side >> 8) - 1; k <= (side >> 8) + 1; k++)
+		{
+			var off = k * 256 + 128 - side;
+			if (Math.Abs(off) > 128 - BodyHalf + NudgeReach || Math.Abs(off) >= Math.Abs(best)) continue;
+			if (across != 0 && off != 0 && Math.Sign(across) != Math.Sign(off)) continue;
+			if (!CanEnter(h, alongX ? new Cell(line, k) : new Cell(k, line))) continue;
+			best = off;
+		}
+		if (best == int.MaxValue || best == 0) return;
+		Slide(h, Math.Sign(best) * Math.Min(Math.Abs(best), Math.Abs(d)), !alongX);
+	}
+
+	/** Could your host step into this cell (no side effects)? Floor, then a lock it has the card or the code for. */
+	bool CanEnter(Agent h, Cell c)
 	{
 		if (!Floor.Open(c)) return false;
 		var d = Floor.DoorAt(c);
 		if (d < 0 || DoorOpen[d] > 0) return true;
 		var door = World.Doors[d];
+		return door.Roles.Contains(h.Role) || (Meta.Knows(door.Code) && !Ghost.InBody && Alert < 60);
+	}
+
+	/** Your host steps into a cell it may enter: a locked door opens for its keycard, or for the code. */
+	void EnterCell(Agent h, Cell c)
+	{
+		var d = Floor.DoorAt(c);
+		if (d < 0 || DoorOpen[d] > 0) return;
+		var door = World.Doors[d];
+		DoorOpen[d] = 2 * TPS;
 		if (door.Roles.Contains(h.Role))
 		{
-			DoorOpen[d] = 2 * TPS;
 			Emit(EventKind.DoorOpen, d, h.Index);
-			return true;
+			return;
 		}
-		if (Meta.Knows(door.Code) && !Ghost.InBody)
-		{
-			if (Alert >= 60)
-			{
-				if (Tick % TPS == 0) Emit(EventKind.Denied, d, text: "LOCKDOWN: keypads disabled");
-				return false;
-			}
-			DoorOpen[d] = 2 * TPS;
-			var code = World.Fact(door.Code)?.Code ?? "????";
-			Emit(EventKind.CodeUsed, d, h.Index, code);
-			Meta.Ingenuity++;
-			if (Meta.First("code")) Emit(EventKind.AiLine, text: Meta.Say(World, "code_used"));
-			Ghost.Crime = true;
-			return true;
-		}
-		if (Tick % TPS == 0) Emit(EventKind.Denied, d, text: "LOCKED");
-		return false;
+		var code = World.Fact(door.Code)?.Code ?? "????";
+		Emit(EventKind.CodeUsed, d, h.Index, code);
+		Meta.Ingenuity++;
+		if (Meta.First("code")) Emit(EventKind.AiLine, text: Meta.Say(World, "code_used"));
+		Ghost.Crime = true;
+	}
+
+	/** A locked door that won't open for your host says why (once a second). */
+	void Denied(Agent h, Cell c)
+	{
+		if (Tick % TPS != 0) return;
+		var d = Floor.DoorAt(c);
+		var lockdown = Meta.Knows(World.Doors[d].Code) && !Ghost.InBody && Alert >= 60;
+		Emit(EventKind.Denied, d, text: lockdown ? "LOCKDOWN: keypads disabled" : "LOCKED");
 	}
 
 	void Hop(int target)
@@ -277,7 +354,7 @@ public sealed partial class Night
 		h.Episode++;
 		h.Dazed = 5 * TPS;
 		h.Pose = Pose.Dazed;
-		h.Running = false;
+		h.Running = h.Sneaking = false;
 		if (h.GapSeverity == 0) Meta.Care++;
 		else if (h.GapSeverity >= 3) Meta.Use++;
 		Emit(EventKind.Unpossess, h.Index, h.GapSeverity);
