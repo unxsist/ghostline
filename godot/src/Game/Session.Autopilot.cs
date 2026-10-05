@@ -163,7 +163,7 @@ public partial class Session
 			var to = new Vector2(next.X * 256 + 128 - h.X, next.Y * 256 + 128 - h.Y);
 			if (to.Length() < 24) return;
 			// The floor direction back to screen space (x right, y down).
-			var yaw = Mathf.DegToRad(s._view.Yaw);
+			var yaw = Mathf.DegToRad(WorldView.Yaw);
 			var right = new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw));
 			var down = new Vector2(MathF.Sin(yaw), MathF.Cos(yaw));
 			var w = to.Normalized();

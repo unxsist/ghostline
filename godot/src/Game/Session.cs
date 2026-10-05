@@ -256,7 +256,7 @@ public partial class Session : Node
 	/** A screen direction (x right, y down) as a direction on the floor, in the sim's plane. */
 	Vector2 ScreenToGround(Vector2 s)
 	{
-		var yaw = Mathf.DegToRad(_view.Yaw);
+		var yaw = Mathf.DegToRad(WorldView.Yaw);
 		var right = new Vector2(MathF.Cos(yaw), -MathF.Sin(yaw));
 		var down = new Vector2(MathF.Sin(yaw), MathF.Cos(yaw));
 		return right * s.X + down * s.Y;
