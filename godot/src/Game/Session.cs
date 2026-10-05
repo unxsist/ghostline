@@ -80,7 +80,7 @@ public partial class Session : Node
 		_state = State.Title;
 		_view.Attract(true);
 		_hud.SetWorldUiVisible(false);
-		_hud.Card.Show("GHOSTLINE", ["[i]You have no body. You have until dawn.[/i]", "an early demo"], BeginNight, "press any key to begin");
+		_hud.Title.Open(BeginNight);
 	}
 
 	void BeginNight()
