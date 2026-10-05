@@ -210,3 +210,9 @@ worth by watching how you use them.
     restarts at once (knowledge kept). Aiming a hop slows time to a crawl instead of freezing it.
   - Pacing: the loop-1 opening is ~14 s; cards close on one key; the footage is skippable; one goal
     is always on screen with a marker.
+- **2026-10-05, the painted isometric look:** the sharp 3D-pixel look was still hard to read (people
+  blending in, walls/floors/objects mushing, too dark, too much noise). After a
+  three-way bake-off: true 2:1 isometric, dollhouse rooms, flat paint with light painted on (no
+  dynamic light), dark outlines on everything, each area its own colour (clean walls, coloured
+  floors), each role its own uniform colour, people ~70 px with more detail and fluid animation.
+  The HUD stays. References: Syndicate / Crusader for the world, Hotline Miami for readability.
