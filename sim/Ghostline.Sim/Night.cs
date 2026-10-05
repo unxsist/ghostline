@@ -137,6 +137,7 @@ public sealed partial class Night
 		StruggleTick();
 		for (var i = 0; i < Agents.Count; i++) Think(Agents[i]);
 		for (var i = 0; i < Agents.Count; i++) Move(Agents[i]);
+		PickUp();
 		for (var i = 0; i < Agents.Count; i++)
 			if ((Tick + i) % 6 == 0) Perceive(Agents[i]);
 		for (var d = 0; d < DoorOpen.Length; d++) if (DoorOpen[d] > 0) DoorOpen[d]--;
@@ -162,10 +163,11 @@ public sealed partial class Night
 
 		// 22:03. Every loop.
 		shooter.Facing = Dirs.Atan2Brads(body.Y - shooter.Y, body.X - shooter.X);
-		Emit(EventKind.Shot, shooter.Index, body.Index);
+		Emit(EventKind.Shot, shooter.Index, body.Index, x: body.X, y: body.Y);
 		Emit(EventKind.Noise, shooter.Index, 14);
 		body.Mode = Mode.Down;
 		body.Pose = Pose.Down;
+		body.Dead = true;
 		body.Path.Clear();
 		FootageShotFrame = Footage.Count;
 		WalkTo(shooter, World.Opening.ExitUp);
@@ -251,10 +253,10 @@ public sealed partial class Night
 		FootageClock.Add(GameSeconds);
 	}
 
-	void Emit(EventKind kind, int a = -1, int b = -1, string? text = null)
+	void Emit(EventKind kind, int a = -1, int b = -1, string? text = null, int x = 0, int y = 0)
 	{
 		if (kind == EventKind.AiLine && text == null) return;
-		_events.Add(new SimEvent(kind, a, b, text));
+		_events.Add(new SimEvent(kind, a, b, text, x, y));
 	}
 
 	/** The night's fingerprint: positions, modes, pressure and time. Same commands, same hash. */
@@ -272,6 +274,13 @@ public sealed partial class Night
 			h.Add(a.Facing);
 			h.Add((int)a.Mode);
 			h.Add(a.Suspicion);
+			h.Add(a.Armed ? 1 : 0);
+			h.Add(a.Dead ? 1 : 0);
+		}
+		foreach (var g in Guns)
+		{
+			h.Add(g.X);
+			h.Add(g.Y);
 		}
 		h.Add((int)Ghost.Kind);
 		h.Add(Ghost.Index);

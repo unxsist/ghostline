@@ -100,11 +100,12 @@ public sealed partial class Night
 		return spot;
 	}
 
-	internal void WalkTo(Agent a, Cell goal)
+	/** Path an agent to a cell. `quiet`: a chase, not the authored night, so a dead end isn't a content problem. */
+	internal void WalkTo(Agent a, Cell goal, bool quiet = false)
 	{
 		a.Goal = goal;
 		var path = Floor.Path(a.Cell, goal, c => Passable(a, c));
-		if (path == null && a.Cell != goal) Problems.Add($"{Clock()} {a.Def?.Id ?? a.Name}: no way from {a.Cell} to {goal}");
+		if (path == null && a.Cell != goal && !quiet) Problems.Add($"{Clock()} {a.Def?.Id ?? a.Name}: no way from {a.Cell} to {goal}");
 		a.Path = path ?? [];
 		a.PathAt = 0;
 	}
@@ -143,9 +144,13 @@ public sealed partial class Night
 	void Think(Agent a)
 	{
 		if (a.BarkCooldown > 0) a.BarkCooldown--;
+		if (a.Cooldown > 0) a.Cooldown--;
 		switch (a.Mode)
 		{
-			case Mode.Possessed or Mode.Down or Mode.Scripted:
+			case Mode.Down:
+				if (!a.Dead && a.Kind == AgentKind.Resident && --a.Dazed <= 0) ComeTo(a);
+				return;
+			case Mode.Possessed or Mode.Scripted:
 				return;
 			case Mode.Gone:
 				if (a.Kind == AgentKind.Resident) UpdateSchedule(a);
@@ -261,7 +266,7 @@ public sealed partial class Night
 		{
 			if (!Passable(a, next))
 			{
-				WalkTo(a, a.Goal);
+				WalkTo(a, a.Goal, quiet: a.Mode == Mode.Flee);
 				if (a.Path.Count == 0) a.PathAt = 0;
 				return;
 			}

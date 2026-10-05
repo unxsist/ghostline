@@ -229,7 +229,7 @@ public partial class Session : Node
 		else if (e.IsActionPressed(Controls.Board)) OpenBoard();
 		else if (e.IsActionPressed(Controls.Mesh)) OpenMesh();
 		else if (e.IsActionPressed(Controls.Deflect)) _queue.Add(new Command(CommandKind.Deflect));
-		else if (e.IsActionPressed(Controls.Shoot)) _queue.Add(new Command(CommandKind.Shoot));
+		else if (e.IsActionPressed(Controls.Shoot)) _queue.Add(new Command(CommandKind.Attack));
 		else if (e.IsActionPressed(Controls.Wait)) BeginSkip();
 	}
 

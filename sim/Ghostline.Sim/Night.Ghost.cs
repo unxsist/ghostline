@@ -84,7 +84,7 @@ public sealed partial class Night
 				if (TerminalInReach(c.A) && c.B >= 0 && c.B < World.Terminals[c.A].Mails.Length) Learn(World.Terminals[c.A].Mails[c.B].Fact);
 				break;
 			case CommandKind.Deflect: Deflect(); break;
-			case CommandKind.Shoot: Shoot(); break;
+			case CommandKind.Attack: Attack(); break;
 			case CommandKind.WatchFootage:
 				var cctv = Array.FindIndex(World.Terminals, t => t.Id == "term_security_cctv");
 				if (cctv >= 0 && TerminalInReach(cctv))
@@ -391,55 +391,5 @@ public sealed partial class Night
 		}
 		Emit(EventKind.Deflect, h.Index);
 		if (calmed) Meta.Ingenuity++;
-	}
-
-	/** Only an armed host can shoot. It is loud, and the AI is watching. */
-	void Shoot()
-	{
-		if (Host is not { } h || !h.Armed || Ghost.InBody) return;
-		Agent? target = null;
-		long best = long.MaxValue;
-		foreach (var a in Agents)
-		{
-			if (a == h || !a.Present || a.Mode == Mode.Down || a.Kind == AgentKind.Body) continue;
-			var dist = a.Cell.DistSq(h.Cell);
-			if (dist > 12 * 12) continue;
-			var angle = Dirs.Atan2Brads(a.Y - h.Y, a.X - h.X);
-			if (Dirs.AngleDiff(angle, h.Facing) > 24 || !Floor.Sees(h.Cell, a.Cell, OpenDoor)) continue;
-			if (dist < best)
-			{
-				best = dist;
-				target = a;
-			}
-		}
-		Emit(EventKind.Shot, h.Index, target?.Index ?? -1);
-		Emit(EventKind.Noise, h.Index, 16);
-		RaiseAlert(40);
-		Ghost.Crime = true;
-		Meta.Violence += 3;
-		if (target != null)
-		{
-			if (target.Mode == Mode.Possessed && Ghost.Index == target.Index) return;
-			target.Mode = Mode.Down;
-			target.Pose = Pose.Down;
-			target.Path.Clear();
-		}
-		// Everyone who heard it runs for it.
-		foreach (var a in Agents)
-		{
-			if (a.Kind != AgentKind.Resident || a.Mode is not (Mode.Schedule or Mode.Investigate) || a.Cell.ChebyshevTo(h.Cell) > 16) continue;
-			if (a.Role == "security")
-			{
-				a.Mode = Mode.Investigate;
-				a.Watching = h.Index;
-				a.Timer = 15 * TPS;
-				a.Suspicion = 1000;
-				continue;
-			}
-			a.Mode = Mode.Flee;
-			a.Running = true;
-			WalkTo(a, World.Opening.AgentSpawn);
-			Bark(a, a.Def!.Barks.Alarm, 4 * TPS);
-		}
 	}
 }
