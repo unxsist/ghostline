@@ -20,6 +20,13 @@ public class CombatTests
 
 	static Command Move(int brads, int magnitude = 256, bool sneak = false) => new(CommandKind.Move, brads, magnitude, sneak ? 1 : 0);
 
+	/** Send the ring's guards home for a test, so nobody walks into it. */
+	static void NoPatrols(Night n)
+	{
+		foreach (var a in n.Agents)
+			if (a.Def?.Id is "contractor_mateus_brandt" or "contractor_noor_haddad") a.Mode = Mode.Gone;
+	}
+
 	/** Put a resident somewhere for a test, standing still. */
 	static void Put(Agent a, Cell c, int facing = 0)
 	{
@@ -44,6 +51,7 @@ public class CombatTests
 	public void AnArmedHostKillsWhatsInLineButNotThroughAWall()
 	{
 		var n = NightAt("22:30");
+		NoPatrols(n);
 		n.DebugTakeHost(Resident("desmond_pike"));
 		var h = n.Host!;
 		Assert.True(h.Armed);
@@ -81,6 +89,7 @@ public class CombatTests
 	public void BareHandsKnockOutAndTheyComeToLater()
 	{
 		var n = NightAt("22:30");
+		NoPatrols(n);
 		var h = n.Host!;
 		Assert.False(h.Armed);
 		var victim = n.Agents[Resident("tomas_varga")];
@@ -248,6 +257,17 @@ public class CombatTests
 	}
 
 	[Fact]
+	public void AGuardComesRunningToTheBodyAt2203()
+	{
+		// Right after the shot, someone you can take is on the way: within a few seconds a guard is in Agnes's sight.
+		var n = Night.Start(World.Value, new Meta { Loop = 2 });
+		Assert.Contains(n.Agents, a => a.Armed && a.Mode == Mode.Engage && a.Target < 0);
+		var ticks = 0;
+		while (!n.HopTargets().Any(t => t.Kind == HostKind.Agent && n.Agents[t.Index].Role == "security") && ticks++ < 6 * Night.TPS) n.Step([]);
+		Assert.True(ticks < 6 * Night.TPS, "no guard in sight of Agnes 6 s after 22:03");
+	}
+
+	[Fact]
 	public void AnUntouchedNightNeverComesToBlows()
 	{
 		foreach (var loop in new[] { 1, 2 })
@@ -255,7 +275,8 @@ public class CombatTests
 			var n = Night.Start(World.Value, new Meta { Loop = loop });
 			var bad = new List<SimEvent>();
 			while (n.Phase != Phase.Ended)
-				bad.AddRange(n.Step([]).Where(e => e.Kind is EventKind.Killed or EventKind.KnockedOut or EventKind.Engage or EventKind.Strike or EventKind.HostKilled
+				bad.AddRange(n.Step([]).Where(e => e.Kind is EventKind.Killed or EventKind.KnockedOut or EventKind.Strike or EventKind.HostKilled
+					|| (e.Kind == EventKind.Engage && e.B >= 0)
 					|| (e.Kind == EventKind.Shot && n.Phase == Phase.Night && e.A != n.ShooterIndex)));
 			Assert.Equal(LoopEnd.Dawn, n.Ended);
 			Assert.Empty(bad);

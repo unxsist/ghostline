@@ -14,6 +14,7 @@ public sealed partial class Night
 	public const int TPS = 30;
 	public const int ShotAt = 180;            // 22:03:00, in game seconds after 22:00
 	public const int ShooterAppears = 100;    // 22:01:40: up the ring at a run, on the bridge a breath before the shot
+	public const int BodyHeard = 30;          // cells: how far the 22:03 body is heard falling
 	public const int FootageFrom = 95, FootageTo = 205;
 	public const int DawnAt = 7 * 3600;       // 05:00
 	/** Speeds in 1/256 cell per tick: residents walk and run; your hosts move at HostSpeed, or sneak. */
@@ -179,6 +180,10 @@ public sealed partial class Night
 		FootageShotFrame = Footage.Count;
 		WalkTo(shooter, World.Opening.ExitUp);
 		Phase = Phase.Night;
+		// The guards on the ring hear the body hit the marble and come running, guns out.
+		foreach (var a in Agents)
+			if (a.Kind == AgentKind.Resident && a.Armed && a.Mode == Mode.Schedule && a.Cell.ChebyshevTo(body.Cell) <= BodyHeard)
+				Hunt(a, body.Cell);
 
 		// The AI catches you. You wake in the nearest mind with an implant.
 		Ghost.InBody = false;

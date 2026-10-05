@@ -9,10 +9,9 @@
   "will": 40,
   "armed": true,
   "look": { "skin": 3, "hair": 4, "hair_color": 0, "outfit": 2, "accent": 4, "build": 1 },
-  "start": "security",
+  "start": "ring",
   "schedule": [
-    { "at": "22:00", "room": "security", "do": "wander" },
-    { "at": "22:20", "room": "ring", "do": "patrol", "route": [[32, 18], [17, 18], [16, 26], [30, 27], [46, 26], [46, 18]] },
+    { "at": "22:00", "room": "ring", "do": "patrol", "route": [[32, 18], [17, 18], [16, 26], [30, 27], [46, 26], [46, 18]] },
     { "at": "02:20", "room": "break_room", "do": "coffee" },
     { "at": "02:45", "room": "ring", "do": "patrol", "route": [[32, 18], [17, 18], [16, 26], [30, 27], [46, 26], [46, 18]] }
   ],
