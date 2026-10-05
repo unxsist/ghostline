@@ -309,8 +309,10 @@ public static class Paint
 
 	/**
 	 * People: flat colour in three tones from a fixed key light up and to the camera's left; clothes
-	 * re-dyed in the role's colour (their own light and dark kept as shades of it), skin and hair as
-	 * they are; the room's painted light where they stand.
+	 * re-dyed in the role's colour, skin and hair as they are; the room's painted light where they
+	 * stand. A garment's own value picks its shade of the role: near-black is the role's deep shade
+	 * (trousers, belts), mid grey the colour itself (the uniform), near-white a light tint (shirts,
+	 * collars), so a figure keeps its light top and dark legs after the dye.
 	 */
 	static readonly string PersonCode = $$"""
 		shader_type spatial;
@@ -330,7 +332,10 @@ public static class Paint
 			vec3 c = COLOR.rgb;
 			if (dye > 0.0) {
 				float l = dot(c, vec3(0.3, 0.55, 0.15));
-				c = mix(c, role * (0.45 + l * 1.1), dye);
+				vec3 deep = mix(role * 0.3, vec3(0.05, 0.04, 0.1), 0.3);
+				vec3 tint = mix(role, vec3(1.0), 0.55);
+				vec3 d = l < 0.5 ? mix(deep, role, clamp((l - 0.08) / 0.42, 0.0, 1.0)) : mix(role, tint, clamp((l - 0.5) / 0.4, 0.0, 1.0));
+				c = mix(c, d, dye);
 			}
 			if (emit > 0.0) { ALBEDO = lin(c) * emit; }
 			else {

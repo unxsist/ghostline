@@ -14,8 +14,8 @@ public enum Bone
 
 /**
  * Proportions for one person, at rest: feet at the origin, facing +Z, arms down, the person's left
- * at +X. A stylised 1.8 m figure: the head about a sixth and a half of the height, hands and feet a
- * touch large, shoulders wider than the waist, so the shape reads at forty-odd pixels.
+ * at +X. A stylised 1.8 m figure: the head about a sixth of the height (Person3D draws it a size up),
+ * hands and feet a touch large, shoulders wider than the waist, so the shape reads at seventy pixels.
  */
 public sealed class Body
 {
@@ -41,13 +41,14 @@ public sealed class Body
 		Soft = soft;
 		var w = build switch { 0 => 0.93f, 2 => 1.1f, _ => 1f };
 		Sh = (soft ? 0.19f : 0.212f) * w;
-		Ch = (soft ? 0.152f : 0.165f) * w;
-		Wa = (soft ? 0.116f : 0.13f) * (build == 2 ? 1.18f : w);
+		Ch = (soft ? 0.146f : 0.158f) * w;
+		Wa = (soft ? 0.112f : 0.126f) * (build == 2 ? 1.18f : w);
 		Hi = (soft ? 0.158f : 0.148f) * w;
 		Belly = build == 2 ? 0.02f : 0f;
 		Limb = build switch { 0 => 0.92f, 2 => 1.12f, _ => 1f };
 
-		var ax = Sh - 0.02f;
+		// The arms hang just clear of the chest, so a sleeve reads apart from the body it's dyed like.
+		var ax = Sh - 0.012f;
 		var lx = 0.088f * (0.5f + 0.5f * w);
 		Set(Bone.Root, 0, 0, 0);
 		Set(Bone.Hips, 0, 0.95f, 0);

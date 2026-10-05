@@ -78,20 +78,57 @@ public partial class Person3D : Node3D
 
 	static readonly Dictionary<(string, string), Material> Mats = [];
 
-	/** Painted flat; clothes ("cloth") are dyed in the role's colour, everything else keeps its own. */
+	/**
+	 * Painted flat; clothes ("cloth") are dyed in the role's colour, everything else ("skin", "hair",
+	 * "gloss", "pale", "trim": badges, shoes, the mask) keeps its own. Keys that paint alike share a
+	 * material, so they share a surface (one draw).
+	 */
 	static Material Mat(string key, string roleId, Color role)
 	{
-		if (Mats.TryGetValue((key, roleId), out var m)) return m;
-		m = key switch
+		var kind = key switch
+		{
+			"emit" or "implant" => key,
+			"skin" or "hair" or "gloss" or "pale" or "trim" => "plain",
+			_ => "cloth",
+		};
+		if (Mats.TryGetValue((kind, roleId), out var m)) return m;
+		m = kind switch
 		{
 			"emit" => Paint.Person(role, 0f, emit: 1.3f),
 			"implant" => ImplantMat,
-			"skin" or "hair" or "gloss" or "pale" => Paint.Person(role, 0f),
+			"plain" => Paint.Person(role, 0f),
 			_ => Paint.Person(role, 1f),
 		};
-		Mats[(key, roleId)] = m;
+		if (kind is "plain" or "cloth" && !Main.Args.ContainsKey("noink")) m.NextPass = InkMat;
+		Mats[(kind, roleId)] = m;
 		return m;
 	}
+
+	/**
+	 * The ink line inside the figure: the mesh's back faces drawn again a texel proud of the
+	 * silhouette, in the outline's ink. Where an arm crosses the chest or one leg the other, its rim
+	 * lands on the part behind and draws a one-pixel line there, so limbs read apart in one colour.
+	 */
+	static readonly ShaderMaterial InkMat = new()
+	{
+		Shader = new Shader
+		{
+			Code = """
+				shader_type spatial;
+				render_mode unshaded, cull_front, fog_disabled, shadows_disabled;
+				uniform vec3 ink : source_color = vec3(0.06, 0.05, 0.09);
+				void vertex() {
+					vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+					vec2 d = (MODELVIEW_MATRIX * vec4(NORMAL, 0.0)).xy;
+					float l = length(d);
+					if (l > 1e-4) d /= max(l, 0.35);
+					clip.xy += d * 2.0 / VIEWPORT_SIZE * clip.w;
+					POSITION = clip;
+				}
+				void fragment() { ALBEDO = pow(ink, vec3(2.2)); }
+				""",
+		},
+	};
 
 	static readonly ShaderMaterial ImplantMat = new()
 	{
@@ -124,7 +161,7 @@ public partial class Person3D : Node3D
 			_placed = true;
 			_last = at;
 			_yaw = target;
-			// Stylised: heads, hands and feet a size up, so they read at forty-odd pixels.
+			// Stylised: heads, hands and feet a size up, so they read at seventy pixels.
 			_sk.SetBonePoseScale((int)Bone.Head, Vector3.One * Motion.HeadScale);
 			foreach (var b in new[] { Bone.HandL, Bone.HandR }) _sk.SetBonePoseScale((int)b, Vector3.One * 1.15f);
 			foreach (var b in new[] { Bone.FootL, Bone.FootR }) _sk.SetBonePoseScale((int)b, Vector3.One * 1.08f);

@@ -57,7 +57,7 @@ public sealed class Motion
 	const float ChinUp = 0.2f;
 
 	/** Heads are drawn a size up (Person3D scales the head bone). */
-	public const float HeadScale = 1.12f;
+	public const float HeadScale = 1.2f;
 
 	static readonly (float Side, Bone Thigh, Bone Shin, Bone Foot)[] Legs = [(1f, Bone.ThighL, Bone.ShinL, Bone.FootL), (-1f, Bone.ThighR, Bone.ShinR, Bone.FootR)];
 	static readonly (float Side, Bone Upper, Bone Fore)[] Arms = [(1f, Bone.ArmL, Bone.ForeL), (-1f, Bone.ArmR, Bone.ForeR)];

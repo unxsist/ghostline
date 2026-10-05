@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 
 namespace Ghostline.Look.People;
@@ -6,8 +7,14 @@ namespace Ghostline.Look.People;
 /**
  * Dresses a body: the figure (trunk, limbs, a face that reads in a handful of pixels), the hair,
  * and each role's clothes. Shape language first: who someone is should read from the silhouette
- * (the cap and duty belt, the hood and headset, the apron, the long coat), then the colour masses,
- * then the details.
+ * (the guard's peaked cap and duty belt, the janitor's cap and bib, the caterer's long apron, the
+ * headset, the trench coat, the bird mask), then the colour masses (a light top over dark legs),
+ * then the details (collars, cuffs, belts, pockets, badges, a face).
+ *
+ * Clothes ("cloth") are authored as grey values and dyed in the role's colour by the person shader:
+ * Deep is the role's darkest shade, Mid the colour itself, Light and Pale tints of it. Whatever keeps
+ * its own colour (shoes, belts, badges, ties, gloves, the mask) is painted on "trim". Every part is
+ * one flat colour: the shader's three tones do the shading.
  */
 public sealed class Tailor
 {
@@ -16,13 +23,23 @@ public sealed class Tailor
 	public static readonly Color[] Accents = [new(0.72f, 0.12f, 0.14f), new(0.16f, 0.4f, 0.78f), new(0.86f, 0.64f, 0.16f), new(0.2f, 0.56f, 0.36f), new(0.56f, 0.26f, 0.62f), new(0.9f, 0.9f, 0.9f)];
 
 	const float Eighth = MathF.PI / 8;
-	static readonly Color Ink = new(0.05f, 0.04f, 0.05f);
+	const float Sixth = MathF.PI / 6;
+	static readonly Color Ink = new(0.05f, 0.04f, 0.06f);
+
+	static Color G(float v) => new(v, v, v);
+	/** Values for the dye. */
+	static readonly Color Deep = G(0.1f), Dark = G(0.3f), Mid = G(0.5f), Light = G(0.72f), Pale = G(0.9f);
+	/** Trim, in its own colours. */
+	static readonly Color Black = new(0.14f, 0.13f, 0.15f), Leather = new(0.36f, 0.22f, 0.12f), Gold = new(0.97f, 0.77f, 0.3f),
+		White = new(0.95f, 0.94f, 0.91f), Steel = new(0.66f, 0.68f, 0.72f), Shirt = new(0.17f, 0.16f, 0.2f);
 
 	readonly BodyMesh _m = new();
 	readonly Body _b;
 	readonly PersonLook _l;
 	readonly Color _skin, _hair, _accent;
 	Ring[] _trunk = [];
+	/** The lofts of the trunk and the hips, for laying details flush on the front. */
+	readonly List<(Ring[] Rings, int Seg, float Phase)> _front = [];
 
 	/** Where the back of the head ends at the nape, for the implant to sit proud of the hair. */
 	public float NapeZ { get; private set; } = -0.075f;
@@ -70,54 +87,55 @@ public sealed class Tailor
 
 	void Staff()
 	{
-		// Office wear, varied by outfit, hair and accent so the open office isn't a uniform.
+		// Office wear in the staff's blue, varied by outfit, hair and accent so the open office isn't a
+		// uniform: always a lighter top over dark legs.
 		var v = (_l.Outfit + _l.Hair * 2 + _l.Accent) % 6;
 		var skirt = _b.Soft && v is 0 or 2 or 3;
 		_skirt = skirt;
 		_stance = new[] { Stance.Clasped, Stance.Loose, Stance.HipHand, Stance.Crossed, Stance.Loose, Stance.Loose }[v];
-		var dark = new[] { new Color(0.13f, 0.14f, 0.18f), new Color(0.24f, 0.2f, 0.16f), new Color(0.1f, 0.1f, 0.11f), new Color(0.2f, 0.22f, 0.28f), new Color(0.32f, 0.3f, 0.26f), new Color(0.42f, 0.36f, 0.27f) }[(v + _l.Skin) % 6];
-		Color top, sleeve, inner;
-		switch (v)
+		var (top, sleeve, inner) = v switch
 		{
-			case 0: // cardigan over a blouse
-				top = Mute(_accent, 0.55f); sleeve = top; inner = new Color(0.9f, 0.86f, 0.78f); break;
-			case 1: // shirt and sweater vest
-				top = Mute(_accent, 0.45f); sleeve = new Color(0.72f, 0.8f, 0.9f); inner = sleeve; break;
-			case 2: // a blouse in the accent
-				top = Mute(_accent, 0.85f); sleeve = top; inner = top; break;
-			case 3: // turtleneck
-				top = Mute(_accent, 0.35f).Darkened(0.25f); sleeve = top; inner = top; break;
-			case 4: // blazer over a tee
-				top = Mute(_accent, 0.5f).Darkened(0.15f); sleeve = top; inner = new Color(0.88f, 0.88f, 0.86f); break;
-			default: // the intern: white shirt, sleeves rolled, a thin tie
-				top = new Color(0.86f, 0.87f, 0.9f); sleeve = top; inner = top; break;
-		}
-		Figure(top, sleeve, dark, skirt ? Tights() : dark, rolled: v == 5, tucked: v is 2 or 5, skirtHem: skirt ? 0.52f : 0);
-		Shoes(v == 5 ? new Color(0.35f, 0.24f, 0.16f) : new Color(0.06f, 0.05f, 0.05f), boots: false, heel: skirt);
+			0 => (Mid, Mid, Pale),      // a cardigan over a pale blouse
+			1 => (Mid, Light, Pale),    // a sweater vest over a shirt
+			2 => (Light, Light, Pale),  // a blouse, tucked in
+			3 => (Mid, Mid, Mid),       // a roll neck
+			4 => (Mid, Mid, Pale),      // a blazer over a tee
+			_ => (Pale, Pale, Pale),    // the intern: a white shirt, sleeves rolled, a thin tie
+		};
+		var tucked = v is 2 or 5;
+		Figure(top, sleeve, v == 5 ? Dark : Deep, rolled: v == 5, tucked: tucked, skirtHem: skirt ? 0.5f : 0, jacket: v == 4);
+		Shoes(v is 1 or 5 ? Leather : Black, heel: skirt);
 		Hands(_skin);
 		switch (v)
 		{
 			case 0:
-				Strip("cloth", inner, [(1.08f, -0.03f, 0.03f), (1.3f, -0.032f, 0.032f), (1.42f, -0.048f, 0.048f)], 0.004f);
-				Buttons(new Color(0.85f, 0.75f, 0.45f), 1.12f, 1.36f, 3, 0, 0.036f);
+				Strip("cloth", inner, [(1.1f, -0.026f, 0.026f), (1.3f, -0.03f, 0.03f), (1.44f, -0.05f, 0.05f)], 0.004f);
+				Buttons("trim", Gold, 1.12f, 1.34f, 3, 0, 0.034f);
+				CollarPoints(inner);
+				Cuffs(inner);
 				break;
 			case 1:
-				Strip("cloth", inner, [(1.3f, -0.01f, 0.01f), (1.42f, -0.05f, 0.05f)], 0.004f);
+				Strip("cloth", inner, [(1.26f, -0.008f, 0.008f), (1.44f, -0.052f, 0.052f)], 0.004f);
+				CollarPoints(inner);
+				break;
+			case 2:
+				CollarPoints(Pale);
+				Buttons("cloth", Mid, 1.08f, 1.36f, 4, 0);
 				break;
 			case 3:
-				Collar(top, 0.058f, 1.53f); // the roll neck
+				Collar(top, 0.06f, 1.535f); // the roll neck
 				break;
 			case 4:
-				Strip("cloth", inner, [(1.1f, -0.035f, 0.035f), (1.3f, -0.038f, 0.038f), (1.42f, -0.05f, 0.05f)], 0.004f);
-				Lapels(top.Lightened(0.08f), 1.16f);
+				Strip("cloth", inner, [(1.12f, -0.03f, 0.03f), (1.3f, -0.036f, 0.036f), (1.44f, -0.05f, 0.05f)], 0.004f);
+				Lapels(G(0.6f), 1.16f);
+				Pocket(0.085f, 1.29f, Dark);
 				break;
 			case 5:
-				Strip("cloth", Mute(_accent, 0.8f), [(1.12f, -0.012f, 0.012f), (1.36f, -0.01f, 0.01f), (1.43f, -0.016f, 0.016f)], 0.006f); // loose tie
+				CollarPoints(Pale);
+				Strip("trim", _accent, [(1.12f, -0.006f, 0.006f), (1.38f, -0.01f, 0.01f), (1.43f, -0.014f, 0.014f)], 0.007f); // a thin tie
 				break;
 		}
-		if (v is 0 or 2)
-			foreach (var s in new[] { 1f, -1f })
-				Strip("cloth", inner.Lightened(0.1f), s > 0 ? [(1.4f, 0.012f, 0.05f), (1.45f, 0.01f, 0.06f)] : [(1.4f, -0.05f, -0.012f), (1.45f, -0.06f, -0.01f)], 0.008f); // collar points
+		if (tucked) Belt(v == 5 ? Leather : Black, 0.995f, 1.03f, Steel);
 		Lanyard();
 		Head(bare: _l.Hair == 3);
 		Hair(_l.Hair);
@@ -125,147 +143,176 @@ public sealed class Tailor
 
 	void Exec()
 	{
-		var suit = new[] { new Color(0.13f, 0.14f, 0.17f), new Color(0.12f, 0.15f, 0.27f), new Color(0.44f, 0.45f, 0.48f), new Color(0.42f, 0.33f, 0.23f), new Color(0.06f, 0.06f, 0.07f), new Color(0.3f, 0.1f, 0.13f) }[(_l.Outfit + _l.Hair) % 6];
-		var shirt = _l.Accent == 1 ? new Color(0.8f, 0.86f, 0.95f) : new Color(0.93f, 0.93f, 0.92f);
+		// The white suit: a dark shirt in the V, a tie in the accent (or a mandarin collar when the
+		// accent is white), charcoal trousers, glossy black shoes.
 		var skirt = _b.Soft;
 		_skirt = skirt;
 		_stance = _b.Soft ? Stance.Crossed : Stance.Pockets;
-		Figure(suit, suit, suit, skirt ? Tights() : suit, rolled: false, tucked: false, skirtHem: skirt ? 0.5f : 0, jacket: true);
-		Shoes(new Color(0.05f, 0.03f, 0.03f), boots: false, heel: skirt, gloss: true);
+		Figure(Mid, Mid, Deep, rolled: false, tucked: false, skirtHem: skirt ? 0.5f : 0, jacket: true);
+		Shoes(Black, heel: skirt);
 		Hands(_skin);
-		Cuffs(shirt);
-		// The shirt in the jacket's V, the tie (or a mandarin collar when the accent is white), lapels.
-		Strip("cloth", shirt, [(1.17f, -0.004f, 0.004f), (1.3f, -0.04f, 0.04f), (1.42f, -0.054f, 0.054f), (1.45f, -0.056f, 0.056f)], 0.004f);
-		if (_l.Accent == 5) Collar(shirt, 0.054f, 1.5f);
-		else Strip("gloss", _accent.Darkened(0.1f), [(1.19f, -0.001f, 0.001f), (1.22f, -0.016f, 0.016f), (1.4f, -0.012f, 0.012f), (1.44f, -0.016f, 0.016f)], 0.008f);
-		Lapels(suit.Lightened(0.1f), 1.17f);
-		Strip("cloth", _accent, [(1.315f, 0.085f, 0.115f), (1.33f, 0.085f, 0.115f)], 0.006f); // pocket square
-		Buttons(suit.Darkened(0.4f), 1.08f, 1.14f, 2, 0f);
+		Strip("trim", Shirt, [(1.17f, -0.004f, 0.004f), (1.3f, -0.042f, 0.042f), (1.42f, -0.056f, 0.056f), (1.45f, -0.058f, 0.058f)], 0.004f);
+		if (_l.Accent == 5) Collar(Pale, 0.054f, 1.5f, "cloth");
+		else
+		{
+			Strip("trim", _accent, [(1.19f, -0.001f, 0.001f), (1.22f, -0.018f, 0.018f), (1.4f, -0.014f, 0.014f), (1.44f, -0.018f, 0.018f)], 0.008f);
+			Strip("trim", _accent, [(1.43f, -0.024f, 0.024f), (1.455f, -0.026f, 0.026f)], 0.01f); // the knot
+		}
+		Lapels(G(0.62f), 1.17f);
+		Strip("trim", _accent, [(1.31f, 0.088f, 0.122f), (1.335f, 0.088f, 0.122f)], 0.008f); // pocket square
+		Buttons("trim", Shirt, 1.08f, 1.14f, 2, 0f);
 		Head(bare: _l.Hair == 3);
 		Hair(_l.Hair);
 	}
 
 	void Security()
 	{
-		var navy = new Color(0.1f, 0.13f, 0.23f);
-		var trousers = new Color(0.07f, 0.09f, 0.15f);
+		// LSS: a red tunic over dark trousers, the duty belt and holster, a radio and a gold badge on
+		// the chest, amber-lit epaulettes, boots, and the black peaked cap.
 		_stance = Stance.Belt;
-		Figure(navy, navy, trousers, trousers, rolled: false, tucked: true, skirtHem: 0, grow: 0.006f);
-		Shoes(new Color(0.03f, 0.03f, 0.035f), boots: true, heel: false, gloss: true);
+		Figure(Mid, Mid, Deep, rolled: false, tucked: true, skirtHem: 0, grow: 0.006f);
+		Shoes(Black, boots: true);
 		Hands(_skin);
-		// The duty belt: wide, black, with pouches, and the holster when armed.
-		_m.Binder = Body.Trunk;
-		var belt = new Color(0.05f, 0.05f, 0.06f);
-		Band(belt, 0.955f, 1.03f, 0.022f);
+		Cuffs(Dark, grow: 0.008f);
+		Strip("cloth", Dark, [(1.04f, -0.006f, 0.006f), (1.44f, -0.006f, 0.006f)], 0.005f); // the zip
+		Pocket(0.075f, 1.3f, Dark);
+		Pocket(-0.075f, 1.3f, Dark);
+		Strip("trim", Gold, [(1.27f, 0.058f, 0.092f), (1.32f, 0.06f, 0.09f)], 0.01f); // badge
+		Belt(Black, 0.95f, 1.035f, Steel, grow: 0.022f);
 		_m.Binder = _ => Body.Rigid(Bone.Hips);
-		if (_l.Armed)
-		{
-			var hx = -(_b.Wa + 0.045f);
-			_m.Box("gloss", new Vector3(hx - 0.025f, 0.84f, -0.02f), new Vector3(hx + 0.022f, 1.0f, 0.06f), new Color(0.04f, 0.04f, 0.045f));
-			_m.Box("gloss", new Vector3(hx - 0.018f, 1.0f, 0.0f), new Vector3(hx + 0.016f, 1.06f, 0.045f), new Color(0.12f, 0.12f, 0.13f)); // the grip
-		}
-		_m.Binder = Body.Trunk;
-		Strip("cloth", navy.Lightened(0.18f), [(1.04f, -0.006f, 0.006f), (1.44f, -0.006f, 0.006f)], 0.005f); // zip
-		Strip("gloss", new Color(0.85f, 0.68f, 0.28f), [(1.28f, 0.055f, 0.09f), (1.32f, 0.058f, 0.088f)], 0.007f); // badge
-		_m.BoxC("gloss", new Vector3(-0.08f, 1.33f, 0.115f), new Vector3(0.035f, 0.05f, 0.025f), new Color(0.08f, 0.08f, 0.09f)); // radio
-		_m.Poly("emit", new Color(0.3f, 1f, 0.4f), Vector3.Back, new(-0.075f, 1.35f, 0.129f), new(-0.065f, 1.35f, 0.129f), new(-0.065f, 1.36f, 0.129f), new(-0.075f, 1.36f, 0.129f));
-		Collar(navy.Darkened(0.2f), 0.062f, 1.51f);
+		var hx = -(_b.Wa + 0.05f);
+		_m.Box("trim", new Vector3(hx - 0.026f, 0.82f, -0.03f), new Vector3(hx + 0.022f, 1.0f, 0.05f), Black); // holster
+		_m.Box("trim", new Vector3(_b.Wa + 0.022f, 0.9f, -0.05f), new Vector3(_b.Wa + 0.058f, 0.99f, 0.0f), Black); // cuff case
+		_m.Binder = _ => Body.Rigid(Bone.Chest);
+		_m.BoxC("trim", new Vector3(-0.085f, 1.345f, 0.118f), new Vector3(0.042f, 0.06f, 0.03f), Black); // radio
+		_m.BoxC("trim", new Vector3(-0.098f, 1.4f, 0.118f), new Vector3(0.01f, 0.05f, 0.01f), Black);   // its aerial
+		_m.Poly("emit", new Color(0.3f, 1f, 0.4f), Vector3.Back, new(-0.08f, 1.36f, 0.134f), new(-0.068f, 1.36f, 0.134f), new(-0.068f, 1.372f, 0.134f), new(-0.08f, 1.372f, 0.134f));
+		Collar(Mid, 0.062f, 1.51f);
 		// Epaulettes with the LSS amber light strip: "we're the light that's watching".
 		foreach (var s in new[] { 1f, -1f })
 		{
-			_m.Binder = _ => Body.Rigid(Bone.Chest);
 			var xi = s * 0.11f;
-			var xo = s * (AX + 0.015f);
-			_m.Poly("emit", new Color(1f, 0.58f, 0.14f), Vector3.Up, new(xi, 1.452f, -0.016f), new(xo, 1.472f, -0.02f), new(xo, 1.472f, 0.004f), new(xi, 1.452f, 0.008f));
+			var xo = s * (AX + 0.02f);
+			_m.Poly("emit", new Color(1f, 0.58f, 0.14f), Vector3.Up, new(xi, 1.452f, -0.016f), new(xo, 1.474f, -0.02f), new(xo, 1.474f, 0.008f), new(xi, 1.452f, 0.01f));
 		}
 		Head();
 		Hair(_l.Hair, under: true);
-		Cap(_l.Accent == 5 ? new Color(0.75f, 0.76f, 0.8f) : new Color(0.04f, 0.04f, 0.06f));
+		Cap();
 	}
 
 	void Janitor()
 	{
-		var suit = new[] { new Color(0.3f, 0.38f, 0.33f), new Color(0.26f, 0.32f, 0.42f), new Color(0.4f, 0.32f, 0.22f), new Color(0.32f, 0.38f, 0.34f), new Color(0.36f, 0.36f, 0.38f), new Color(0.44f, 0.3f, 0.18f) }[V];
+		// Work shirt and trousers under a dark bib apron, a cap with a bill, yellow rubber gloves, a
+		// spray bottle and a rag on the belt.
 		_stance = Stance.HipHand;
-		Figure(suit, suit, suit, suit, rolled: true, tucked: false, skirtHem: 0, grow: 0.006f);
-		Shoes(new Color(0.16f, 0.12f, 0.09f), boots: true, heel: false);
-		var glove = new Color(0.92f, 0.72f, 0.16f);
-		Hands(glove, cuff: glove.Darkened(0.1f));
-		// The bib, the pockets, the tool belt with a spray bottle.
-		Strip("cloth", suit.Lightened(0.12f), [(1.05f, -0.09f, 0.09f), (1.35f, -0.085f, 0.085f)], 0.006f);
-		Strip("cloth", suit.Darkened(0.2f), [(1.25f, -0.06f, -0.015f), (1.3f, -0.06f, -0.015f)], 0.009f);
-		_m.Binder = Body.Trunk;
-		Band(new Color(0.3f, 0.2f, 0.12f), 0.965f, 1.01f, 0.02f);
+		Figure(Mid, Mid, Deep, rolled: true, tucked: false, skirtHem: 0, grow: 0.006f);
+		Shoes(Leather, boots: true);
+		var glove = new Color(0.95f, 0.78f, 0.2f);
+		Hands(glove, glove: true);
+		// The bib, its straps, and the apron hanging to the knee.
+		Strip("cloth", Dark, [(1.0f, -0.1f, 0.1f), (1.2f, -0.092f, 0.092f), (1.37f, -0.08f, 0.08f)], 0.007f);
+		Strip("cloth", Dark, [(1.37f, 0.056f, 0.08f), (1.45f, 0.07f, 0.094f)], 0.007f);
+		Strip("cloth", Dark, [(1.37f, -0.08f, -0.056f), (1.45f, -0.094f, -0.07f)], 0.007f);
+		Strip("cloth", Deep, [(1.2f, -0.05f, 0.05f), (1.27f, -0.05f, 0.05f)], 0.01f); // the bib pocket
+		_m.Binder = Body.Skirt(0.5f, 0.75f);
+		_m.Loft("cloth",
+		[
+			new(new(0, 0.5f, 0.02f), _b.Hi + 0.03f, 0.14f, Dark),
+			new(new(0, 0.8f, 0.012f), _b.Hi + 0.02f, 0.125f, Dark),
+			new(new(0, 1.01f, 0.006f), _b.Wa + 0.026f, 0.112f, Dark),
+		], 6, arc0: -1.05f, arc1: 1.05f, lining: Deep);
+		Belt(Leather, 0.965f, 1.01f, Steel, grow: 0.024f);
 		_m.Binder = _ => Body.Rigid(Bone.Hips);
-		var bx = -(_b.Wa + 0.05f);
-		_m.Box("gloss", new Vector3(bx - 0.025f, 0.9f, 0.005f), new Vector3(bx + 0.025f, 1.05f, 0.055f), _accent, top: new Color(0.9f, 0.9f, 0.9f));
-		_m.Box("cloth", new Vector3(_b.Wa - 0.01f, 0.88f, -0.07f), new Vector3(_b.Wa + 0.035f, 1.0f, 0.0f), new Color(0.75f, 0.2f, 0.2f)); // a rag
+		var bx = -(_b.Wa + 0.056f);
+		_m.Box("trim", new Vector3(bx - 0.026f, 0.9f, 0.0f), new Vector3(bx + 0.026f, 1.05f, 0.05f), _accent); // spray bottle
+		_m.Box("trim", new Vector3(bx - 0.012f, 1.05f, 0.014f), new Vector3(bx + 0.012f, 1.09f, 0.04f), White);
+		_m.Box("trim", new Vector3(_b.Wa + 0.01f, 0.86f, -0.07f), new Vector3(_b.Wa + 0.04f, 1.0f, -0.01f), new Color(0.8f, 0.22f, 0.2f)); // a rag
 		Head(bare: _l.Hair == 3);
-		Hair(_l.Hair);
+		Hair(_l.Hair, under: true);
+		BallCap(Dark);
 	}
 
 	void Netops()
 	{
-		var hoodie = new[] { new Color(0.2f, 0.22f, 0.27f), new Color(0.38f, 0.14f, 0.18f), new Color(0.13f, 0.3f, 0.3f), new Color(0.42f, 0.36f, 0.25f), new Color(0.12f, 0.12f, 0.14f), new Color(0.27f, 0.27f, 0.44f) }[V];
-		var cargo = new Color(0.16f, 0.17f, 0.15f);
+		// The hoodie (hood up on some), its pouch and drawstrings, cargo trousers with side pockets,
+		// white sneakers, and the headset with its live green light.
 		_stance = Stance.Pouch;
-		Figure(hoodie, hoodie, cargo, cargo, rolled: false, tucked: false, skirtHem: 0, grow: 0.012f, hoodie: true);
-		Shoes(new Color(0.86f, 0.86f, 0.84f), boots: false, heel: false);
-		Hands(_skin, cuff: hoodie.Darkened(0.2f));
-		Strip("cloth", hoodie.Darkened(0.18f), [(1.04f, -0.085f, 0.085f), (1.15f, -0.07f, 0.07f)], 0.006f); // the pouch
-		Strip("cloth", new Color(0.9f, 0.9f, 0.88f), [(1.3f, 0.028f, 0.036f), (1.42f, 0.03f, 0.038f)], 0.007f); // drawstrings
-		Strip("cloth", new Color(0.9f, 0.9f, 0.88f), [(1.3f, -0.036f, -0.028f), (1.42f, -0.038f, -0.03f)], 0.007f);
+		Figure(Mid, Mid, Deep, rolled: false, tucked: false, skirtHem: 0, grow: 0.012f, hoodie: true);
+		Shoes(White);
+		Hands(_skin);
+		Cuffs(Dark, grow: 0.012f);
+		Strip("cloth", Dark, [(1.0f, -0.086f, 0.086f), (1.13f, -0.072f, 0.072f)], 0.008f); // the pouch
+		Strip("trim", White, [(1.3f, 0.026f, 0.036f), (1.42f, 0.03f, 0.04f)], 0.008f);     // drawstrings
+		Strip("trim", White, [(1.3f, -0.036f, -0.026f), (1.42f, -0.04f, -0.03f)], 0.008f);
+		foreach (var s in new[] { 1f, -1f })
+		{
+			// Cargo pockets on the outside of each thigh.
+			_m.Binder = _ => Body.Rigid(s > 0 ? Bone.ThighL : Bone.ThighR);
+			var x = s * (LX + 0.003f + 0.074f * _b.Limb + 0.004f);
+			_m.Poly("cloth", Dark, new Vector3(s, 0, 0), new(x, 0.6f, -0.035f), new(x, 0.6f, 0.035f), new(x, 0.72f, 0.035f), new(x, 0.72f, -0.035f));
+		}
 		Lanyard();
 		var up = _l.Outfit % 2 == 1;
 		Head(bare: !up && _l.Hair == 3);
 		if (!up) Hair(_l.Hair);
-		if (up) Hood(hoodie, hoodie.Darkened(0.5f), deep: false);
-		else HoodDown(hoodie);
+		if (up) Hood(Mid, Deep, deep: false);
+		else HoodDown(Mid);
 		Headset(up);
 	}
 
 	void Caterer()
 	{
-		var white = new Color(0.9f, 0.9f, 0.87f);
-		var black = new Color(0.06f, 0.06f, 0.07f);
+		// A gold waiter's jacket, double-breasted, a white collar and a black bow tie, the long black
+		// bistro apron.
 		_stance = Stance.Clasped;
 		_skirt = true;
-		Figure(white, white, black, black, rolled: false, tucked: false, skirtHem: 0);
-		Shoes(new Color(0.03f, 0.03f, 0.03f), boots: false, heel: false, gloss: true);
+		Figure(Mid, Mid, Deep, rolled: false, tucked: false, skirtHem: 0);
+		Shoes(Black);
 		Hands(_skin);
-		Collar(white, 0.056f, 1.5f);
-		// Double-breasted: two columns of dark buttons; the long black waist apron.
-		Buttons(new Color(0.15f, 0.15f, 0.17f), 1.1f, 1.38f, 3, 0.045f);
-		_m.Binder = Body.Skirt(0.42f, 0.7f);
-		_m.Loft("cloth",
+		Cuffs(White, "trim");
+		Collar(White, 0.056f, 1.5f, "trim");
+		Buttons("trim", Black, 1.1f, 1.36f, 3, 0.05f);
+		// The bow tie: two wings and a knot.
+		_m.Binder = _ => Body.Rigid(Bone.Chest);
+		var z = FrontZ(0, 1.44f) + 0.008f;
+		_m.Hexa("trim", Black,
 		[
-			new(new(0, 0.42f, 0.0f), _b.Hi + 0.05f, 0.16f, black),
-			new(new(0, 0.75f, 0.0f), _b.Hi + 0.03f, 0.13f, black),
-			new(new(0, 1.03f, 0.004f), _b.Wa + 0.025f, 0.112f, black),
-		], 7, arc0: -1.25f, arc1: 1.25f, lining: black.Darkened(0.3f));
-		_m.Binder = Body.Trunk;
-		Band(black, 1.01f, 1.045f, 0.018f);
+			new(-0.046f, 1.425f, z - 0.012f), new(0.046f, 1.425f, z - 0.012f), new(0.046f, 1.425f, z + 0.008f), new(-0.046f, 1.425f, z + 0.008f),
+			new(-0.046f, 1.462f, z - 0.012f), new(0.046f, 1.462f, z - 0.012f), new(0.046f, 1.462f, z + 0.008f), new(-0.046f, 1.462f, z + 0.008f),
+		]);
+		_m.Binder = Body.Skirt(0.36f, 0.7f);
+		_m.Loft("trim",
+		[
+			new(new(0, 0.36f, 0.006f), _b.Hi + 0.05f, 0.155f, Black),
+			new(new(0, 0.75f, 0.0f), _b.Hi + 0.03f, 0.13f, Black),
+			new(new(0, 1.03f, 0.004f), _b.Wa + 0.026f, 0.112f, Black),
+		], 7, arc0: -1.3f, arc1: 1.3f, lining: Black);
+		Belt(Black, 1.0f, 1.045f, Black, grow: 0.024f);
 		Head(bare: _l.Hair == 3);
 		Hair(_l.Hair);
 	}
 
 	void Agent()
 	{
-		// Ellis Harrow: the long dark coat, collar up, belted; shades; hair slicked back.
-		var coat = new Color(0.075f, 0.08f, 0.1f);
-		var under = new Color(0.04f, 0.04f, 0.05f);
-		var trousers = new Color(0.055f, 0.055f, 0.065f);
+		// Ellis Harrow: the long trench coat, collar up, belted and buttoned, over a black shirt;
+		// gloves, shades, hair slicked back.
 		_stance = Stance.Pockets;
 		_coat = true;
-		Figure(coat, coat, trousers, trousers, rolled: false, tucked: false, skirtHem: 0, grow: 0.014f, coatHem: 0.3f);
-		Shoes(new Color(0.03f, 0.03f, 0.035f), boots: false, heel: false, gloss: true);
-		Hands(new Color(0.04f, 0.04f, 0.045f), glove: true);
-		Strip("cloth", under, [(1.22f, -0.003f, 0.003f), (1.36f, -0.05f, 0.05f), (1.45f, -0.06f, 0.06f)], 0.004f);
-		Lapels(coat.Lightened(0.1f), 1.2f, wide: true);
-		PoppedCollar(coat);
-		_m.Binder = Body.Trunk;
-		Band(coat.Darkened(0.3f), 1.02f, 1.07f, 0.03f);
-		Strip("gloss", new Color(0.5f, 0.48f, 0.42f), [(1.03f, -0.018f, 0.018f), (1.06f, -0.018f, 0.018f)], 0.036f); // buckle
+		Figure(Mid, Mid, Deep, rolled: false, tucked: false, skirtHem: 0, grow: 0.014f, coatHem: 0.3f);
+		Shoes(Black);
+		Hands(Black, glove: true);
+		Cuffs(Dark, grow: 0.016f);
+		Strip("trim", Shirt, [(1.22f, -0.003f, 0.003f), (1.36f, -0.05f, 0.05f), (1.45f, -0.06f, 0.06f)], 0.004f);
+		Lapels(G(0.64f), 1.2f, wide: true);
+		PoppedCollar(Mid);
+		Buttons("trim", Black, 1.12f, 1.2f, 2, 0.09f);
+		Belt(Deep, 1.02f, 1.07f, Steel, key: "cloth", grow: 0.03f);
+		// Epaulettes, buttoned down.
+		foreach (var s in new[] { 1f, -1f })
+		{
+			_m.Binder = _ => Body.Rigid(Bone.Chest);
+			_m.Poly("cloth", Dark, Vector3.Up, new(s * 0.1f, 1.462f, -0.03f), new(s * (AX + 0.02f), 1.482f, -0.03f), new(s * (AX + 0.02f), 1.482f, 0.01f), new(s * 0.1f, 1.462f, 0.01f));
+		}
 		Head(eyes: false);
 		Hair(-1);
 		Shades();
@@ -273,72 +320,73 @@ public sealed class Tailor
 
 	void Shooter()
 	{
-		// The Nightjar: a gala guest in a dark overcoat, hood up, gloved, behind a white and gold bird.
-		var coat = new Color(0.05f, 0.05f, 0.06f);
+		// The Nightjar: a gala guest in a black overcoat, hood up, gloved, behind a white bird mask
+		// with a gold brow and a beak.
 		_stance = Stance.Clasped;
 		_coat = true;
-		Figure(coat, coat, coat, coat, rolled: false, tucked: false, skirtHem: 0, grow: 0.012f, coatHem: 0.46f);
-		Shoes(new Color(0.02f, 0.02f, 0.02f), boots: false, heel: false, gloss: true);
-		Hands(new Color(0.03f, 0.03f, 0.035f), glove: true);
-		Strip("cloth", new Color(0.92f, 0.92f, 0.9f), [(1.3f, -0.004f, 0.004f), (1.42f, -0.04f, 0.04f), (1.45f, -0.045f, 0.045f)], 0.004f);
-		Lapels(coat.Lightened(0.08f), 1.28f);
+		Figure(Mid, Mid, Deep, rolled: false, tucked: false, skirtHem: 0, grow: 0.012f, coatHem: 0.46f);
+		Shoes(Black);
+		Hands(Black, glove: true);
+		Strip("trim", White, [(1.3f, -0.004f, 0.004f), (1.42f, -0.042f, 0.042f), (1.45f, -0.046f, 0.046f)], 0.004f);
+		Lapels(G(0.7f), 1.28f);
 		Head(face: false);
-		Hood(coat, new Color(0.01f, 0.01f, 0.012f), deep: true);
+		Hood(Mid, Deep, deep: true);
 		Mask();
 	}
 
 	// ================================================================== the figure
 
-	static Color Mute(Color c, float sat)
-	{
-		var grey = (c.R + c.G + c.B) / 3;
-		return new Color(grey + (c.R - grey) * sat, grey + (c.G - grey) * sat, grey + (c.B - grey) * sat);
-	}
-
-	Color Tights() => _skin.Lerp(new Color(0.08f, 0.07f, 0.08f), 0.55f);
+	Color Tights() => _skin.Lerp(new Color(0.1f, 0.09f, 0.11f), 0.6f);
 
 	/**
-	 * The trunk, legs and arms. `skirtHem` > 0 dresses the hips in a skirt to that height; `coatHem`
-	 * > 0 hangs coat tails to that height; `jacket` drops the top's hem over the hips.
+	 * The trunk, legs and arms, in grey values for the dye. `skirtHem` > 0 dresses the hips in a skirt
+	 * to that height (tights below); `coatHem` > 0 hangs coat tails to that height; `jacket` drops the
+	 * top's hem over the hips, `tucked` tucks it in at the waist.
 	 */
-	void Figure(Color top, Color sleeve, Color bottom, Color legs, bool rolled, bool tucked, float skirtHem, float grow = 0,
+	void Figure(Color top, Color sleeve, Color bottom, bool rolled, bool tucked, float skirtHem, float grow = 0,
 		bool jacket = false, bool hoodie = false, float coatHem = 0)
 	{
 		var L = _b.Limb;
 		var lx = LX;
-		// Legs.
+		var bare = skirtHem > 0;
+		// Legs: trousers, or tights under a skirt.
 		foreach (var s in new[] { 1f, -1f })
 		{
 			_m.Binder = Body.Leg(s);
-			var bare = skirtHem > 0;
-			var low = bare ? legs : bottom.Darkened(0.06f);
-			_m.Loft("cloth",
+			var (key, c) = bare ? ("trim", Tights()) : ("cloth", bottom);
+			_m.Loft(key,
 			[
-				new(new(s * (lx + 0.006f), 0.1f, -0.004f), 0.05f * L, 0.053f * L, low),
-				new(new(s * (lx + 0.004f), 0.5f, 0.008f), (bare ? 0.05f : 0.058f) * L, (bare ? 0.055f : 0.062f) * L, bare ? legs : bottom),
-				new(new(s * (lx + 0.002f), 0.78f, 0.0f), 0.078f * L, 0.085f * L, bare ? legs : bottom),
-				new(new(s * lx, 0.97f, 0.0f), 0.084f * L, 0.094f * L, bare ? legs : bottom),
-			], 6, phase: MathF.PI / 6);
+				new(new(s * (lx + 0.006f), 0.1f, -0.004f), (bare ? 0.044f : 0.052f) * L, (bare ? 0.047f : 0.055f) * L, c),
+				new(new(s * (lx + 0.004f), 0.5f, 0.008f), (bare ? 0.05f : 0.058f) * L, (bare ? 0.055f : 0.062f) * L, c),
+				new(new(s * (lx + 0.002f), 0.78f, 0.0f), 0.078f * L, 0.085f * L, c),
+				new(new(s * lx, 0.97f, 0.0f), 0.084f * L, 0.094f * L, c),
+			], 6, phase: Sixth);
 		}
 		// Pelvis, in the bottom garment (a long coat hides it).
 		_m.Binder = Body.Trunk;
 		if (coatHem <= 0)
-			_m.Loft("cloth",
+		{
+			Ring[] pelvis =
 			[
 				new(new(0, 0.835f, 0.0f), 0.115f, 0.08f, bottom),
 				new(new(0, 0.93f, 0.0f), _b.Hi * 1.04f, 0.106f, bottom),
 				new(new(0, 1.03f, 0.003f + _b.Belly), _b.Wa * 1.06f + _b.Belly * 0.5f, 0.1f + _b.Belly, bottom),
-			], 6, phase: MathF.PI / 6);
-		if (skirtHem > 0)
+			];
+			_m.Loft("cloth", pelvis, 6, phase: Sixth);
+			_front.Add((pelvis, 6, Sixth));
+		}
+		if (bare)
 		{
 			_m.Binder = Body.Skirt(skirtHem);
-			_m.Loft("cloth",
+			Ring[] skirt =
 			[
-				new(new(0, skirtHem, 0.006f), _b.Hi + 0.035f, 0.135f, bottom.Darkened(0.08f)),
+				new(new(0, skirtHem, 0.006f), _b.Hi + 0.035f, 0.135f, bottom),
 				new(new(0, 0.78f, 0.004f), _b.Hi + 0.025f, 0.125f, bottom),
 				new(new(0, 0.93f, 0.0f), _b.Hi + 0.008f, 0.108f, bottom),
 				new(new(0, 1.05f, 0.003f), _b.Wa * 1.03f + 0.006f, 0.1f, bottom),
-			], 8, phase: Eighth, capBottom: false);
+			];
+			_m.Loft("cloth", skirt, 8, phase: Eighth);
+			_front.Add((skirt, 8, Eighth));
 		}
 		// Trunk, in the top.
 		_m.Binder = Body.Trunk;
@@ -350,43 +398,49 @@ public sealed class Tailor
 		var hemRz = jacket || hoodie ? 0.118f : tucked ? 0.1f : 0.108f;
 		_trunk =
 		[
-			new(new(0, hemY, 0.002f), hemRx + g, hemRz + g + _b.Belly, top.Darkened(0.06f)),
+			new(new(0, hemY, 0.002f), hemRx + g, hemRz + g + _b.Belly, top),
 			new(new(0, 1.08f, 0.004f + _b.Belly), _b.Wa + g + _b.Belly * 0.5f, 0.096f + g + _b.Belly, top),
 			new(new(0, 1.24f, chestZ), _b.Ch + g, chestRz, top),
-			new(new(0, 1.365f, -0.006f), _b.Sh + g, 0.104f + g, top.Lightened(0.03f)),
-			new(new(0, 1.448f, -0.014f), 0.118f + g, 0.08f + g, top.Lightened(0.05f)),
+			new(new(0, 1.365f, -0.006f), _b.Sh + g, 0.104f + g, top),
+			new(new(0, 1.448f, -0.014f), 0.118f + g, 0.08f + g, top),
 		];
 		_m.Loft("cloth", _trunk, 8, phase: Eighth, capTop: true);
+		_front.Add((_trunk, 8, Eighth));
 		if (coatHem > 0) CoatTails(top, coatHem, g);
-		// Neck.
+		// Neck, a step darker than the face so the jaw reads.
 		_m.Binder = p => p.Y < 1.44f ? Body.Rigid(Bone.Chest) : p.Y < 1.5f ? new Bind((int)Bone.Chest, (int)Bone.Neck, (p.Y - 1.44f) / 0.06f) : new Bind((int)Bone.Neck, (int)Bone.Head, Math.Clamp((p.Y - 1.5f) / 0.05f, 0f, 1f));
-		_m.Loft("skin", [new(new(0, 1.42f, -0.014f), 0.05f, 0.048f, _skin.Darkened(0.18f)), new(new(0, 1.565f, -0.008f), 0.044f, 0.044f, _skin.Darkened(0.1f))], 6, phase: MathF.PI / 6);
+		_m.Loft("skin", [new(new(0, 1.42f, -0.014f), 0.05f, 0.048f, _skin.Darkened(0.16f)), new(new(0, 1.565f, -0.008f), 0.044f, 0.044f, _skin.Darkened(0.16f))], 6, phase: Sixth);
 		// Arms.
 		foreach (var s in new[] { 1f, -1f })
 		{
 			_m.Binder = Body.Arm(s);
-			var ax = AX;
-			Vector3 C(float y)
-			{
-				var t = Math.Clamp((1.405f - y) / 0.28f, 0f, 1f);
-				var u = Math.Clamp((1.125f - y) / 0.245f, 0f, 1f);
-				var x = y > 1.125f ? ax + 0.014f * t : ax + 0.014f + 0.008f * u;
-				var z = y > 1.125f ? -0.012f - 0.006f * t : -0.018f + 0.014f * u;
-				return new Vector3(s * x, y, z);
-			}
 			var w = (jacket ? 0.006f : 0f) + g * 0.6f;
-			var cuffY = rolled ? 1.09f : 0.895f;
-			var sl = new System.Collections.Generic.List<Ring>
-			{
-				new(C(cuffY), (rolled ? 0.05f : 0.042f) * L + w, (rolled ? 0.052f : 0.044f) * L + w, rolled ? sleeve.Lightened(0.1f) : sleeve.Darkened(0.05f)),
-			};
-			sl.Add(new(C(1.125f), 0.046f * L + w, 0.048f * L + w, sleeve));
-			sl.Add(new(C(1.36f), 0.06f * L + w, 0.062f * L + w, sleeve.Lightened(0.03f)));
-			sl.Add(new(C(1.445f) + new Vector3(-s * 0.01f, 0, 0), 0.045f * L + w, 0.048f * L + w, sleeve.Lightened(0.05f)));
-			_m.Loft("cloth", sl, 6, phase: MathF.PI / 6, capTop: true);
+			var cuffY = rolled ? 1.1f : 0.895f;
+			_m.Loft("cloth",
+			[
+				new(ArmAt(s, cuffY), (rolled ? 0.046f : 0.042f) * L + w, (rolled ? 0.048f : 0.044f) * L + w, sleeve),
+				new(ArmAt(s, 1.125f), 0.046f * L + w, 0.048f * L + w, sleeve),
+				new(ArmAt(s, 1.36f), 0.058f * L + w, 0.06f * L + w, sleeve),
+				new(ArmAt(s, 1.445f) + new Vector3(-s * 0.01f, 0, 0), 0.045f * L + w, 0.048f * L + w, sleeve),
+			], 6, phase: Sixth, capTop: true);
 			if (rolled)
-				_m.Loft("skin", [new(C(0.9f), 0.038f * L, 0.04f * L, _skin), new(C(1.1f), 0.042f * L, 0.044f * L, _skin)], 6, phase: MathF.PI / 6);
+			{
+				// Forearms bare below a turned-up band.
+				_m.Loft("skin", [new(ArmAt(s, 0.9f), 0.04f * L, 0.042f * L, _skin), new(ArmAt(s, 1.1f), 0.044f * L, 0.046f * L, _skin)], 6, phase: Sixth);
+				_m.Loft("cloth", [new(ArmAt(s, 1.085f), 0.052f * L, 0.054f * L, sleeve), new(ArmAt(s, 1.12f), 0.052f * L, 0.054f * L, sleeve)], 6, phase: Sixth);
+			}
 		}
+	}
+
+	/** The middle of the arm at height y, at rest. */
+	Vector3 ArmAt(float s, float y)
+	{
+		var ax = AX;
+		var t = Math.Clamp((1.405f - y) / 0.28f, 0f, 1f);
+		var u = Math.Clamp((1.125f - y) / 0.245f, 0f, 1f);
+		var x = y > 1.125f ? ax + 0.014f * t : ax + 0.014f + 0.008f * u;
+		var z = y > 1.125f ? -0.012f - 0.006f * t : -0.018f + 0.014f * u;
+		return new Vector3(s * x, y, z);
 	}
 
 	/** Coat tails from the waist to `hem`, open at the front, lined; each quarter swings on its own bone. */
@@ -394,61 +448,57 @@ public sealed class Tailor
 	{
 		_m.Binder = Body.Coat(hem);
 		var flare = (1.02f - hem) * 0.05f;
-		var lining = new Color(0.03f, 0.08f, 0.09f);
 		_m.Loft("cloth",
 		[
-			new(new(0, hem, -0.014f), _b.Hi + 0.03f + flare, 0.135f + flare * 0.6f, coat.Darkened(0.12f)),
+			new(new(0, hem, -0.014f), _b.Hi + 0.03f + flare, 0.135f + flare * 0.6f, coat),
 			new(new(0, 0.93f, 0.0f), _b.Hi + 0.022f + g, 0.118f + g, coat),
 			new(new(0, 1.06f, 0.004f + _b.Belly), _b.Wa + g + 0.012f, 0.104f + g, coat),
-		], 7, arc0: 0.3f, arc1: Mathf.Tau - 0.3f, lining: lining);
+		], 7, arc0: 0.3f, arc1: Mathf.Tau - 0.3f, lining: Deep);
 	}
 
-	/** Shoes or boots: a wedge from heel to toe, slightly big, with a darker sole. */
-	void Shoes(Color c, bool boots, bool heel, bool gloss = false)
+	/** Shoes or boots in their own colour: a wedge from heel to toe, a size big. */
+	void Shoes(Color c, bool boots = false, bool heel = false)
 	{
-		var mat = gloss ? "gloss" : "cloth";
-		c = c.Darkened(0.35f);
 		foreach (var s in new[] { 1f, -1f })
 		{
 			_m.Binder = _ => Body.Rigid(s > 0 ? Bone.FootL : Bone.FootR);
 			var x = s * (LX + 0.006f);
 			var lift = heel ? 0.035f : 0f;
-			_m.Hexa(mat, c,
+			_m.Hexa("trim", c,
 			[
-				new(x - 0.046f, lift, -0.068f), new(x + 0.046f, lift, -0.068f), new(x + 0.05f, 0, 0.185f), new(x - 0.05f, 0, 0.185f),
-				new(x - 0.044f, 0.1f, -0.062f), new(x + 0.044f, 0.1f, -0.062f), new(x + 0.042f, 0.058f, 0.17f), new(x - 0.042f, 0.058f, 0.17f),
-			], c);
+				new(x - 0.047f, lift, -0.07f), new(x + 0.047f, lift, -0.07f), new(x + 0.052f, 0, 0.19f), new(x - 0.052f, 0, 0.19f),
+				new(x - 0.045f, 0.104f, -0.064f), new(x + 0.045f, 0.104f, -0.064f), new(x + 0.043f, 0.062f, 0.175f), new(x - 0.043f, 0.062f, 0.175f),
+			]);
 			if (boots)
-				_m.Loft(mat, [new(new(x, 0.08f, -0.012f), 0.056f, 0.06f, c), new(new(x, 0.19f, -0.01f), 0.058f, 0.062f, c.Lightened(0.05f))], 6, phase: MathF.PI / 6);
+				_m.Loft("trim", [new(new(x, 0.08f, -0.012f), 0.058f, 0.062f, c), new(new(x, 0.2f, -0.01f), 0.06f, 0.064f, c)], 6, phase: Sixth);
 		}
 	}
 
-	/** Hands: chunky mitts, a touch big so they read; gloves are glossy. */
-	void Hands(Color c, Color? cuff = null, bool glove = false)
+	/** Hands: chunky mitts, a touch big so they read; gloves keep their own colour. */
+	void Hands(Color c, bool glove = false)
 	{
 		var L = _b.Limb;
 		foreach (var s in new[] { 1f, -1f })
 		{
 			_m.Binder = _ => Body.Rigid(s > 0 ? Bone.HandL : Bone.HandR);
 			var hx = s * (AX + 0.024f);
-			var mat = glove ? "gloss" : c == _skin ? "skin" : "cloth";
-			_m.Hexa(mat, c,
+			_m.Hexa(glove ? "trim" : "skin", c,
 			[
-				new(hx - 0.017f * L, 0.772f, -0.024f), new(hx + 0.017f * L, 0.772f, -0.024f), new(hx + 0.017f * L, 0.772f, 0.036f), new(hx - 0.017f * L, 0.772f, 0.036f),
-				new(hx - 0.023f * L, 0.905f, -0.036f), new(hx + 0.023f * L, 0.905f, -0.036f), new(hx + 0.023f * L, 0.905f, 0.036f), new(hx - 0.023f * L, 0.905f, 0.036f),
-			], c.Lightened(0.08f));
-			if (cuff is { } k) _m.Loft("cloth", [new(new(hx, 0.88f, -0.004f), 0.03f, 0.044f, k), new(new(hx, 0.925f, -0.006f), 0.032f, 0.046f, k)], 5);
+				new(hx - 0.023f * L, 0.77f, -0.03f), new(hx + 0.023f * L, 0.77f, -0.03f), new(hx + 0.023f * L, 0.77f, 0.04f), new(hx - 0.023f * L, 0.77f, 0.04f),
+				new(hx - 0.028f * L, 0.905f, -0.04f), new(hx + 0.028f * L, 0.905f, -0.04f), new(hx + 0.028f * L, 0.905f, 0.04f), new(hx - 0.028f * L, 0.905f, 0.04f),
+			]);
 		}
 	}
 
-	/** White shirt cuffs peeking out of jacket sleeves. */
-	void Cuffs(Color c)
+	/** A band at each wrist, standing proud of the sleeve: shirt cuffs, ribbing, cuff straps. */
+	void Cuffs(Color c, string key = "cloth", float grow = 0)
 	{
+		var L = _b.Limb;
 		foreach (var s in new[] { 1f, -1f })
 		{
 			_m.Binder = _ => Body.Rigid(s > 0 ? Bone.ForeL : Bone.ForeR);
-			var hx = s * (AX + 0.022f);
-			_m.Loft("cloth", [new(new(hx, 0.885f, -0.006f), 0.038f, 0.04f, c), new(new(hx, 0.905f, -0.006f), 0.039f, 0.041f, c)], 6);
+			var at = ArmAt(s, 0.9f);
+			_m.Loft(key, [new(at with { Y = 0.885f }, 0.047f * L + grow, 0.049f * L + grow, c), new(at with { Y = 0.925f }, 0.048f * L + grow, 0.05f * L + grow, c)], 6, phase: Sixth);
 		}
 	}
 
@@ -464,43 +514,53 @@ public sealed class Tailor
 		new(new(0, 1.79f, -0.018f), 0.048f, 0.058f, default),
 	];
 
-	/** The head: a rounded eight-sided loft with a nose ridge, two dark eyes, brows, a mouth, ears. */
+	/**
+	 * The head: a rounded eight-sided loft, ears standing proud, and a face drawn for a few pixels:
+	 * two dark eyes two pixels tall, brows a pixel above them, a nose whose underside shades, a mouth.
+	 */
 	void Head(bool face = true, bool eyes = true, bool bare = false)
 	{
 		_m.Binder = _ => Body.Rigid(Bone.Head);
 		var rings = new Ring[bare ? HeadRings.Length : HeadRings.Length - 1];
-		for (var i = 0; i < rings.Length; i++)
-			rings[i] = HeadRings[i] with { Col = i == rings.Length - 1 ? _skin.Lightened(0.06f) : i == 0 ? _skin.Darkened(0.08f) : _skin };
+		for (var i = 0; i < rings.Length; i++) rings[i] = HeadRings[i] with { Col = _skin };
 		_m.Loft("skin", rings, 8, capTop: true);
 		var ear = _skin.Darkened(0.1f);
 		foreach (var s in new[] { 1f, -1f })
-			_m.Poly("skin", ear, new Vector3(s, 0, 0.2f), new Vector3(s * 0.106f, 1.598f, -0.024f), new Vector3(s * 0.108f, 1.598f, 0.012f), new Vector3(s * 0.108f, 1.664f, 0.014f), new Vector3(s * 0.106f, 1.664f, -0.026f));
+		{
+			var x0 = s * 0.094f;
+			var x1 = s * 0.118f;
+			_m.Hexa("skin", ear,
+			[
+				new(x0, 1.596f, -0.034f), new(x1, 1.6f, -0.03f), new(x1, 1.6f, 0.008f), new(x0, 1.596f, 0.012f),
+				new(x0, 1.672f, -0.04f), new(x1, 1.668f, -0.036f), new(x1, 1.668f, 0.004f), new(x0, 1.672f, 0.008f),
+			]);
+		}
 		if (!face) return;
 		var cheek = HeadRings[2];
 		var brow = HeadRings[3];
-		var brows = _l.Hair == 3 ? _skin.Darkened(0.35f) : _hair.Darkened(0.35f);
+		var top = HeadRings[4];
+		var brows = _l.Hair == 3 ? _skin.Darkened(0.4f) : _hair.Darkened(0.3f).Lerp(Ink, 0.25f);
 		if (eyes)
 			foreach (var s in new[] { 1f, -1f })
 			{
-				Decal("skin", Ink, cheek, brow, s * 0.36f, 0.34f, 0.032f, 0.044f, 8, 0);
-				Decal("skin", brows, cheek, brow, s * 0.38f, 0.86f, 0.042f, 0.016f, 8, 0, 0.004f);
+				Decal("skin", Ink, cheek, brow, s * 0.34f, 0.24f, 0.028f, 0.046f, 8, 0);
+				Decal("skin", brows, brow, top, s * 0.37f, 0.06f, 0.042f, 0.02f, 8, 0, 0.004f);
 			}
-		// The nose: a small wedge on the ridge that catches the light from above.
+		// The nose: a small wedge on the ridge; its underside falls in shade, a pixel's hint.
 		var jaw = HeadRings[1];
 		var zb = BodyMesh.OnLoft(jaw, cheek, 0.62f, 0, 8, 0).Z;
 		var zt = BodyMesh.OnLoft(cheek, brow, 0.3f, 0, 8, 0).Z;
-		var bl = new Vector3(-0.016f, 1.6f, zb - 0.004f);
-		var br = new Vector3(0.016f, 1.6f, zb - 0.004f);
-		var top = new Vector3(0, 1.645f, zt);
-		var tip = new Vector3(0, 1.603f, zb + 0.024f);
-		var nose = _skin.Lightened(0.04f);
-		_m.Poly("skin", nose, new Vector3(1, 0.3f, 1), br, top, tip);
-		_m.Poly("skin", nose, new Vector3(-1, 0.3f, 1), bl, tip, top);
-		_m.Poly("skin", _skin.Darkened(0.25f), new Vector3(0, -1, 0.3f), bl, br, tip);
-		// The mouth: a darker line.
-		var zm = BodyMesh.OnLoft(jaw, cheek, 0.12f, 0, 8, 0).Z;
-		var lip = _skin.Darkened(0.32f).Lerp(new Color(0.45f, 0.12f, 0.12f), 0.2f);
-		_m.Poly("skin", lip, Vector3.Back, new Vector3(-0.02f, 1.563f, zm + 0.003f), new Vector3(0.02f, 1.563f, zm + 0.003f), new Vector3(0.02f, 1.574f, zm + 0.004f), new Vector3(-0.02f, 1.574f, zm + 0.004f));
+		var bl = new Vector3(-0.018f, 1.598f, zb - 0.004f);
+		var br = new Vector3(0.018f, 1.598f, zb - 0.004f);
+		var tip = new Vector3(0, 1.6f, zb + 0.026f);
+		var root = new Vector3(0, 1.645f, zt);
+		_m.Poly("skin", _skin, new Vector3(1, 0.3f, 1), br, root, tip);
+		_m.Poly("skin", _skin, new Vector3(-1, 0.3f, 1), bl, tip, root);
+		_m.Poly("skin", _skin.Darkened(0.3f), new Vector3(0, -1, 0.3f), bl, br, tip);
+		// The mouth: a short darker line.
+		var zm = BodyMesh.OnLoft(jaw, cheek, 0.1f, 0, 8, 0).Z;
+		var lip = _skin.Darkened(0.42f).Lerp(new Color(0.45f, 0.1f, 0.12f), 0.25f);
+		_m.Poly("skin", lip, Vector3.Back, new Vector3(-0.022f, 1.56f, zm + 0.004f), new Vector3(0.022f, 1.56f, zm + 0.004f), new Vector3(0.022f, 1.577f, zm + 0.005f), new Vector3(-0.022f, 1.577f, zm + 0.005f));
 	}
 
 	/** A small flat mark laid on a loft between two rings, at angle `a` and height fraction `t`. */
@@ -519,27 +579,28 @@ public sealed class Tailor
 	}
 
 	/**
-	 * Hair, with volume: 0 short crop, 1 long, 2 bun, 3 bald, 4 high-top fade, 5 curls; -1 is the
-	 * agent's slicked-back hair with a low knot. `under` keeps it under a cap or hood.
+	 * Hair, with volume, so each style reads by its outline: 0 short crop, 1 long (to the shoulders
+	 * on a softer frame, a bob with a fringe otherwise), 2 a bun up at the back, 3 shaved (the ears
+	 * show), 4 a high-top fade, 5 curls; -1 is the agent's slicked-back hair with a low knot. `under`
+	 * keeps it under a cap or hood.
 	 */
 	void Hair(int style, bool under = false)
 	{
 		_m.Binder = _ => Body.Rigid(Bone.Head);
 		var h = _hair;
-		var sheen = h.Lightened(0.14f);
 		void Scalp(float o, float back, Color c, string mat = "hair", float front = 0.1f, float lift = 0, bool low = false)
 		{
 			if (low)
 			{
-				_m.Loft(mat, [new(new(0, 1.625f, -0.006f), 0.101f + o, 0.112f + o, c.Darkened(0.08f), front, back, 0.6f), new(new(0, 1.72f, -0.008f), 0.103f + o, 0.115f + o, c, lift)], 8);
+				_m.Loft(mat, [new(new(0, 1.625f, -0.006f), 0.101f + o, 0.112f + o, c, front, back, 0.6f), new(new(0, 1.72f, -0.008f), 0.103f + o, 0.115f + o, c, lift)], 8);
 				return;
 			}
 			_m.Loft(mat,
 			[
-				new(new(0, 1.625f, -0.006f), 0.101f + o, 0.112f + o, c.Darkened(0.08f), front, back, 0.6f),
+				new(new(0, 1.625f, -0.006f), 0.101f + o, 0.112f + o, c, front, back, 0.6f),
 				new(new(0, 1.715f, -0.008f), 0.104f + o, 0.116f + o, c, lift),
-				new(new(0, 1.77f + o * 0.6f, -0.014f), 0.088f + o, 0.101f + o, c.Lightened(0.06f), lift * 0.5f),
-				new(new(0, 1.802f + o, -0.018f), 0.045f + o * 0.5f, 0.055f + o * 0.5f, sheen),
+				new(new(0, 1.77f + o * 0.6f, -0.014f), 0.088f + o, 0.101f + o, c, lift * 0.5f),
+				new(new(0, 1.802f + o, -0.018f), 0.045f + o * 0.5f, 0.055f + o * 0.5f, c),
 			], 8, capTop: true);
 		}
 		switch (style)
@@ -550,56 +611,66 @@ public sealed class Tailor
 				NapeY = 1.535f;
 				NapeZ = -0.085f;
 				break;
-			case 0: // short crop
-				Scalp(0.014f, -0.035f, h, lift: 0.02f, low: under);
+			case 0: // short crop, a little height at the front
+				Scalp(0.013f, -0.035f, h, lift: 0.022f, low: under);
 				NapeZ = -0.1f;
 				break;
-			case 1: // long and straight; to the shoulders on a softer frame, the collar otherwise
-				Scalp(0.016f, -0.02f, h, front: 0.07f);
-				var end = _b.Soft ? 1.43f : 1.49f;
+			case 1: // long and straight to the shoulders, or a bob with a fringe
+				var bob = !_b.Soft;
+				Scalp(0.016f, -0.02f, h, front: bob ? 0.078f : 0.088f, low: under);
+				if (under) { NapeZ = -0.1f; break; }
+				var end = bob ? 1.535f : 1.43f;
 				_m.Loft("hair",
 				[
-					new(new(0, end, -0.04f), 0.122f, 0.11f, h.Darkened(0.1f), 0.42f),
-					new(new(0, 1.585f, -0.022f), 0.124f, 0.128f, h, 0.05f),
-					new(new(0, 1.7f, -0.01f), 0.118f, 0.13f, h),
+					new(new(0, end, bob ? -0.026f : -0.04f), bob ? 0.128f : 0.122f, bob ? 0.124f : 0.11f, h, bob ? 0.03f : 0.42f),
+					new(new(0, 1.6f, -0.022f), 0.126f, 0.13f, h, 0.04f),
+					new(new(0, 1.7f, -0.01f), 0.119f, 0.13f, h),
 				], 7, arc0: 0.95f, arc1: Mathf.Tau - 0.95f, lining: h.Darkened(0.45f));
 				NapeY = 1.56f;
 				NapeZ = -0.16f;
 				break;
-			case 2: // bun
+			case 2: // a round bun up on the crown, pinched at its base: a ball the outline can't miss
 				Scalp(0.009f, -0.03f, h, low: under);
-				var by = under ? 1.66f : 1.735f;
+				var (by, bz) = under ? (1.66f, -0.14f) : (1.875f, -0.06f);
 				_m.Loft("hair",
 				[
-					new(new(0, by - 0.04f, -0.128f), 0.03f, 0.026f, h.Darkened(0.1f)),
-					new(new(0, by - 0.005f, -0.142f), 0.057f, 0.051f, h),
-					new(new(0, by + 0.045f, -0.134f), 0.034f, 0.03f, sheen),
-				], 6, capTop: true);
+					new(new(0, by - 0.07f, bz + 0.006f), 0.03f, 0.03f, h),
+					new(new(0, by - 0.035f, bz), 0.058f, 0.056f, h),
+					new(new(0, by + 0.01f, bz), 0.062f, 0.06f, h),
+					new(new(0, by + 0.045f, bz), 0.03f, 0.03f, h),
+				], 7, capTop: true);
 				NapeZ = -0.09f;
 				break;
-			case 3: // bald: the head's own sheen does the work
-				NapeZ = -0.075f;
+			case 3: // shaved close: a shadow of stubble, the ears in the clear
+				Scalp(0.003f, -0.03f, _skin.Lerp(h, 0.35f).Darkened(0.12f), front: 0.11f, low: true);
+				NapeZ = -0.08f;
 				break;
 			case 4: // high-top fade: tight dark sides, a tall flat top
-				Scalp(0.006f, -0.03f, h.Darkened(0.45f));
+				Scalp(0.006f, -0.03f, h.Darkened(0.35f));
 				if (!under)
 					_m.Loft("hair",
 					[
-						new(new(0, 1.7f, -0.008f), 0.098f, 0.11f, h.Darkened(0.06f), 0.012f),
+						new(new(0, 1.7f, -0.008f), 0.098f, 0.11f, h, 0.012f),
 						new(new(0, 1.79f, -0.004f), 0.108f, 0.12f, h),
-						new(new(0, 1.855f, 0.002f), 0.106f, 0.118f, sheen),
+						new(new(0, 1.86f, 0.002f), 0.106f, 0.118f, h),
 					], 8, smooth: false, phase: Eighth, capTop: true);
 				NapeZ = -0.085f;
 				break;
 			default: // curls: a big rounded, lumpy mass
-				if (under) { Scalp(0.012f, -0.035f, h, low: true); NapeZ = -0.1f; break; }
+				if (under)
+				{
+					// Curls spilling out under a cap at the sides and back.
+					_m.Loft("hair", [new(new(0, 1.58f, -0.03f), 0.13f, 0.13f, h, 0.1f, 0, 1), new(new(0, 1.7f, -0.02f), 0.135f, 0.14f, h, 0.02f)], 8, arc0: 0.9f, arc1: Mathf.Tau - 0.9f, lining: h.Darkened(0.4f), jitter: 0.12f);
+					NapeZ = -0.14f;
+					break;
+				}
 				_m.Loft("hair",
 				[
-					new(new(0, 1.575f, -0.045f), 0.104f, 0.1f, h.Darkened(0.15f), 0.135f),
-					new(new(0, 1.65f, -0.022f), 0.138f, 0.142f, h.Darkened(0.05f), 0.07f),
+					new(new(0, 1.575f, -0.045f), 0.104f, 0.1f, h, 0.135f),
+					new(new(0, 1.65f, -0.022f), 0.138f, 0.142f, h, 0.07f),
 					new(new(0, 1.745f, -0.014f), 0.148f, 0.152f, h),
-					new(new(0, 1.825f, -0.014f), 0.122f, 0.13f, sheen),
-					new(new(0, 1.872f, -0.016f), 0.05f, 0.056f, sheen),
+					new(new(0, 1.825f, -0.014f), 0.122f, 0.13f, h),
+					new(new(0, 1.872f, -0.016f), 0.05f, 0.056f, h),
 				], 8, capTop: true, jitter: 0.1f);
 				NapeY = 1.56f;
 				NapeZ = -0.15f;
@@ -607,19 +678,38 @@ public sealed class Tailor
 		}
 	}
 
-	/** The LSS peaked cap: a band, a flat crown, a glossy peak and a small gold badge. */
-	void Cap(Color band)
+	/** The LSS peaked cap: a black crown wider than the head, a dark red band, a black peak, a gold badge. */
+	void Cap()
 	{
 		_m.Binder = _ => Body.Rigid(Bone.Head);
-		var crown = new Color(0.08f, 0.1f, 0.19f);
-		_m.Loft("cloth", [new(new(0, 1.695f, -0.006f), 0.113f, 0.124f, band, 0.016f, -0.02f), new(new(0, 1.735f, -0.006f), 0.115f, 0.126f, band, 0.016f, -0.02f)], 8);
-		_m.Loft("cloth", [new(new(0, 1.735f, -0.006f), 0.115f, 0.126f, crown, 0.016f, -0.02f), new(new(0, 1.815f, 0.004f), 0.128f, 0.14f, crown.Lightened(0.06f), 0.014f)], 8, capTop: true);
-		_m.Hexa("gloss", new Color(0.02f, 0.02f, 0.03f),
+		_m.Loft("cloth", [new(new(0, 1.69f, -0.006f), 0.113f, 0.124f, Deep, 0.016f, -0.02f), new(new(0, 1.735f, -0.006f), 0.115f, 0.126f, Deep, 0.016f, -0.02f)], 8);
+		_m.Loft("trim", [new(new(0, 1.735f, -0.006f), 0.115f, 0.126f, Black, 0.016f, -0.02f), new(new(0, 1.8f, 0.004f), 0.134f, 0.146f, Black, 0.014f), new(new(0, 1.818f, 0.004f), 0.13f, 0.142f, Black, 0.012f)], 8, capTop: true);
+		_m.Hexa("trim", Black,
 		[
-			new(-0.092f, 1.698f, 0.105f), new(0.092f, 1.698f, 0.105f), new(0.072f, 1.69f, 0.168f), new(-0.072f, 1.69f, 0.168f),
-			new(-0.092f, 1.71f, 0.105f), new(0.092f, 1.71f, 0.105f), new(0.072f, 1.7f, 0.168f), new(-0.072f, 1.7f, 0.168f),
+			new(-0.094f, 1.7f, 0.1f), new(0.094f, 1.7f, 0.1f), new(0.074f, 1.69f, 0.172f), new(-0.074f, 1.69f, 0.172f),
+			new(-0.094f, 1.714f, 0.1f), new(0.094f, 1.714f, 0.1f), new(0.074f, 1.702f, 0.172f), new(-0.074f, 1.702f, 0.172f),
 		]);
-		_m.Poly("gloss", new Color(0.9f, 0.72f, 0.3f), new Vector3(0, 0.2f, 1), new(-0.015f, 1.755f, 0.126f), new(0.015f, 1.755f, 0.126f), new(0.015f, 1.785f, 0.133f), new(-0.015f, 1.785f, 0.133f));
+		_m.Poly("trim", Gold, new Vector3(0, 0.2f, 1), new(-0.018f, 1.752f, 0.13f), new(0.018f, 1.752f, 0.13f), new(0.018f, 1.786f, 0.138f), new(-0.018f, 1.786f, 0.138f));
+		NapeZ = Math.Min(NapeZ, -0.1f);
+	}
+
+	/** A cap with a long bill: a close round crown and a button on top. */
+	void BallCap(Color c)
+	{
+		_m.Binder = _ => Body.Rigid(Bone.Head);
+		_m.Loft("cloth",
+		[
+			new(new(0, 1.685f, -0.006f), 0.112f, 0.123f, c, 0.03f, -0.025f),
+			new(new(0, 1.765f, -0.01f), 0.106f, 0.118f, c, 0.012f),
+			new(new(0, 1.815f, -0.016f), 0.07f, 0.08f, c),
+			new(new(0, 1.835f, -0.018f), 0.02f, 0.024f, c),
+		], 8, capTop: true);
+		// The bill, short and high enough that the eyes show under it from the camera's height.
+		_m.Hexa("cloth", c,
+		[
+			new(-0.08f, 1.708f, 0.1f), new(0.08f, 1.708f, 0.1f), new(0.068f, 1.7f, 0.178f), new(-0.068f, 1.7f, 0.178f),
+			new(-0.08f, 1.722f, 0.1f), new(0.08f, 1.722f, 0.1f), new(0.068f, 1.712f, 0.178f), new(-0.068f, 1.712f, 0.178f),
+		]);
 		NapeZ = Math.Min(NapeZ, -0.1f);
 	}
 
@@ -629,17 +719,18 @@ public sealed class Tailor
 		_m.Binder = p => p.Y < 1.5f ? new Bind((int)Bone.Chest, (int)Bone.Head, Math.Clamp((p.Y - 1.42f) / 0.08f, 0f, 1f)) : Body.Rigid(Bone.Head);
 		var k = deep ? 1.06f : 1f;
 		var f = deep ? 0.008f : 0f;
+		var open = deep ? 0.78f : 0.82f;
 		_m.Loft("cloth",
 		[
-			new(new(0, 1.45f, -0.04f), 0.15f * k, 0.13f * k, c.Darkened(0.1f)),
+			new(new(0, 1.45f, -0.04f), 0.15f * k, 0.13f * k, c),
 			new(new(0, 1.58f, -0.022f + f), 0.132f * k, 0.142f * k, c),
-			new(new(0, 1.7f, -0.012f + f), 0.13f * k, 0.142f * k, c.Lightened(0.03f), 0.035f, 0, 1),
-		], 7, arc0: deep ? 0.72f : 0.82f, arc1: Mathf.Tau - (deep ? 0.72f : 0.82f), lining: lining);
+			new(new(0, 1.7f, -0.012f + f), 0.13f * k, 0.142f * k, c, 0.035f, 0, 1),
+		], 7, arc0: open, arc1: Mathf.Tau - open, lining: lining);
 		_m.Loft("cloth",
 		[
-			new(new(0, 1.7f, -0.012f + f), 0.13f * k, 0.142f * k, c.Lightened(0.03f), 0.035f, 0, 1),
-			new(new(0, 1.79f, -0.026f), 0.106f * k, 0.118f * k, c.Lightened(0.06f), 0.012f),
-			new(new(0, deep ? 1.86f : 1.845f, -0.04f), 0.035f, 0.045f, c.Lightened(0.08f)),
+			new(new(0, 1.7f, -0.012f + f), 0.13f * k, 0.142f * k, c, 0.035f, 0, 1),
+			new(new(0, 1.79f, -0.026f), 0.106f * k, 0.118f * k, c, 0.012f),
+			new(new(0, deep ? 1.86f : 1.845f, -0.04f), 0.035f, 0.045f, c),
 		], 7, capTop: true);
 		NapeZ = -0.17f;
 		NapeY = 1.55f;
@@ -651,10 +742,10 @@ public sealed class Tailor
 		_m.Binder = _ => Body.Rigid(Bone.Chest);
 		_m.Loft("cloth",
 		[
-			new(new(0, 1.39f, -0.06f), 0.14f, 0.1f, c.Darkened(0.12f)),
+			new(new(0, 1.39f, -0.06f), 0.14f, 0.1f, c),
 			new(new(0, 1.47f, -0.07f), 0.13f, 0.1f, c),
-			new(new(0, 1.5f, -0.09f), 0.1f, 0.075f, c.Lightened(0.06f)),
-		], 8, arc0: 1.7f, arc1: Mathf.Tau - 1.7f, capTop: false, lining: c.Darkened(0.4f));
+			new(new(0, 1.5f, -0.09f), 0.1f, 0.075f, c),
+		], 8, arc0: 1.7f, arc1: Mathf.Tau - 1.7f, capTop: false, lining: Deep);
 	}
 
 	/** Netops' headset: a band over the top, cans on the ears, a boom mic with a live green light. */
@@ -662,36 +753,36 @@ public sealed class Tailor
 	{
 		_m.Binder = _ => Body.Rigid(Bone.Head);
 		var o = overHood ? 0.03f : 0.008f;
-		var dark = new Color(0.08f, 0.08f, 0.09f);
-		_m.Box("gloss", new Vector3(-0.1f - o, 1.806f + o, -0.03f), new Vector3(0.1f + o, 1.83f + o, -0.004f), dark);
+		var dark = new Color(0.1f, 0.1f, 0.12f);
+		_m.Box("trim", new Vector3(-0.1f - o, 1.806f + o, -0.03f), new Vector3(0.1f + o, 1.83f + o, -0.004f), dark);
 		foreach (var s in new[] { 1f, -1f })
 		{
-			_m.Hexa("gloss", dark,
+			_m.Hexa("trim", dark,
 			[
 				new(s * (0.112f + o), 1.65f, -0.03f), new(s * (0.122f + o), 1.65f, -0.03f), new(s * (0.122f + o), 1.65f, -0.004f), new(s * (0.112f + o), 1.65f, -0.004f),
 				new(s * (0.092f + o), 1.82f + o, -0.03f), new(s * (0.106f + o), 1.82f + o, -0.03f), new(s * (0.106f + o), 1.82f + o, -0.004f), new(s * (0.092f + o), 1.82f + o, -0.004f),
 			]);
-			_m.Box("gloss", new Vector3(s > 0 ? 0.108f + o : -0.15f - o, 1.585f, -0.045f), new Vector3(s > 0 ? 0.15f + o : -0.108f - o, 1.67f, 0.03f), _accent.Darkened(0.35f));
+			_m.Box("trim", new Vector3(s > 0 ? 0.108f + o : -0.152f - o, 1.58f, -0.048f), new Vector3(s > 0 ? 0.152f + o : -0.108f - o, 1.672f, 0.032f), _accent.Darkened(0.2f));
 		}
 		var m0 = new Vector3(0.13f + o, 1.6f, 0.02f);
 		var m1 = new Vector3(0.05f, 1.565f, 0.125f);
-		_m.Hexa("gloss", dark,
+		_m.Hexa("trim", dark,
 		[
-			m0 + new Vector3(0, -0.008f, -0.006f), m0 + new Vector3(0, -0.008f, 0.006f), m1 + new Vector3(0, -0.008f, 0.006f), m1 + new Vector3(0, -0.008f, -0.006f),
-			m0 + new Vector3(0, 0.008f, -0.006f), m0 + new Vector3(0, 0.008f, 0.006f), m1 + new Vector3(0, 0.008f, 0.006f), m1 + new Vector3(0, 0.008f, -0.006f),
+			m0 + new Vector3(0, -0.009f, -0.007f), m0 + new Vector3(0, -0.009f, 0.007f), m1 + new Vector3(0, -0.009f, 0.007f), m1 + new Vector3(0, -0.009f, -0.007f),
+			m0 + new Vector3(0, 0.009f, -0.007f), m0 + new Vector3(0, 0.009f, 0.007f), m1 + new Vector3(0, 0.009f, 0.007f), m1 + new Vector3(0, 0.009f, -0.007f),
 		]);
-		_m.Poly("emit", new Color(0.3f, 1f, 0.45f), new Vector3(0, 0.5f, 1), m1 + new Vector3(-0.018f, -0.01f, 0.008f), m1 + new Vector3(0.006f, -0.01f, 0.008f), m1 + new Vector3(0.006f, 0.012f, 0.008f), m1 + new Vector3(-0.018f, 0.012f, 0.008f));
+		_m.Poly("emit", new Color(0.3f, 1f, 0.45f), new Vector3(0, 0.5f, 1), m1 + new Vector3(-0.02f, -0.01f, 0.009f), m1 + new Vector3(0.006f, -0.01f, 0.009f), m1 + new Vector3(0.006f, 0.013f, 0.009f), m1 + new Vector3(-0.02f, 0.013f, 0.009f));
 	}
 
 	/** Ellis's mirrored shades: a glossy black wrap with a sharp cold glint along the top. */
 	void Shades()
 	{
 		_m.Binder = _ => Body.Rigid(Bone.Head);
-		var lens = new Color(0.02f, 0.025f, 0.035f);
-		_m.Loft("gloss",
+		var lens = new Color(0.04f, 0.045f, 0.06f);
+		_m.Loft("trim",
 		[
-			new(new(0, 1.628f, -0.002f), 0.107f, 0.122f, lens),
-			new(new(0, 1.672f, -0.004f), 0.108f, 0.123f, lens.Lightened(0.06f)),
+			new(new(0, 1.622f, -0.002f), 0.107f, 0.122f, lens),
+			new(new(0, 1.672f, -0.004f), 0.108f, 0.123f, lens),
 		], 8, smooth: false, arc0: -1.1f, arc1: 1.1f);
 		var top = new Ring(new(0, 1.66f, -0.004f), 0.1105f, 0.1255f, default);
 		var top2 = new Ring(new(0, 1.672f, -0.004f), 0.1105f, 0.1255f, default);
@@ -705,76 +796,81 @@ public sealed class Tailor
 		Glint(0.22f, 0.5f, new Color(1f, 0.35f, 0.75f) * 0.6f);
 	}
 
-	/** The Nightjar's mask: a white porcelain face with a short beak, dark eyes and gold sweeps. */
+	/**
+	 * The Nightjar's mask: a white porcelain face filling the hood's opening, dark slanted eyes, a
+	 * gold brow sweeping up from a short gold beak.
+	 */
 	void Mask()
 	{
 		_m.Binder = _ => Body.Rigid(Bone.Head);
-		var white = new Color(0.94f, 0.92f, 0.86f);
-		var gold = Accents[2];
+		var gold = Gold;
 		Ring[] r =
 		[
-			new(new(0, 1.565f, 0.004f), 0.098f, 0.12f, white.Darkened(0.06f)),
-			new(new(0, 1.64f, 0.0f), 0.11f, 0.131f, white),
-			new(new(0, 1.725f, -0.006f), 0.106f, 0.127f, white),
+			new(new(0, 1.535f, 0.006f), 0.09f, 0.112f, White),
+			new(new(0, 1.6f, 0.002f), 0.108f, 0.128f, White),
+			new(new(0, 1.68f, -0.004f), 0.11f, 0.13f, White),
+			new(new(0, 1.75f, -0.012f), 0.1f, 0.12f, White),
 		];
-		_m.Loft("pale", r, 8, arc0: -1.3f, arc1: 1.3f);
+		_m.Loft("pale", r, 8, arc0: -1.25f, arc1: 1.25f);
 		foreach (var s in new[] { 1f, -1f })
 		{
-			var c = BodyMesh.At(r[1], s * 0.42f) + new Vector3(0, 0.016f, 0);
-			var n = new Vector3(MathF.Sin(s * 0.42f), 0, MathF.Cos(s * 0.42f));
-			var t = new Vector3(n.Z, 0, -n.X);
-			c += n * 0.004f;
-			_m.Poly("skin", Ink, n, c - t * 0.026f, c + t * 0.022f - new Vector3(0, 0.006f, 0), c + t * 0.026f + new Vector3(0, 0.014f, 0), c - t * 0.018f + new Vector3(0, 0.018f, 0));
-			// Gold feather sweeps from the temples, up and back.
-			var a = BodyMesh.At(r[2], s * 1.05f);
-			var b = BodyMesh.At(r[1], s * 1.2f);
-			var tipA = new Vector3(s * 0.17f, 1.82f, -0.07f);
-			_m.Poly("pale", gold, new Vector3(s, 0.4f, 0.3f), a, b, tipA);
-			_m.Poly("pale", gold.Darkened(0.3f), new Vector3(-s, -0.4f, -0.3f), a, b, tipA);
+			// The eyes: dark slants, wider at the outside.
+			var c = BodyMesh.At(r[1] with { C = r[1].C + new Vector3(0, 0.05f, 0) }, s * 0.4f);
+			var n = new Vector3(MathF.Sin(s * 0.4f), 0, MathF.Cos(s * 0.4f));
+			var t = new Vector3(n.Z, 0, -n.X) * s;
+			c += n * 0.006f;
+			_m.Poly("pale", Ink, n, c - t * 0.03f, c + t * 0.03f + new Vector3(0, 0.012f, 0), c + t * 0.03f + new Vector3(0, 0.03f, 0), c - t * 0.026f + new Vector3(0, 0.016f, 0));
+			// The gold brow: from the beak's root up and out to the temple.
+			var a = BodyMesh.At(r[2], s * 0.08f) + new Vector3(0, 0.004f, 0.006f);
+			var b = BodyMesh.At(r[3], s * 0.75f) + new Vector3(0, 0.03f, 0.004f);
+			var up = new Vector3(0, 0.02f, 0);
+			_m.Poly("pale", gold, new Vector3(s * 0.3f, 0.3f, 1), a, b, b + up, a + up * 0.8f);
 		}
 		// The beak.
-		var bl = new Vector3(-0.02f, 1.6f, 0.13f);
-		var br = new Vector3(0.02f, 1.6f, 0.13f);
-		var bt = new Vector3(0, 1.645f, 0.13f);
-		var tip = new Vector3(0, 1.585f, 0.19f);
-		_m.Poly("pale", gold.Lightened(0.2f), new Vector3(1, 0.4f, 1), br, bt, tip);
-		_m.Poly("pale", gold.Lightened(0.2f), new Vector3(-1, 0.4f, 1), bl, tip, bt);
-		_m.Poly("pale", gold.Darkened(0.2f), new Vector3(0, -1, 0.2f), bl, br, tip);
+		var bl = new Vector3(-0.024f, 1.598f, 0.128f);
+		var br = new Vector3(0.024f, 1.598f, 0.128f);
+		var bt = new Vector3(0, 1.66f, 0.13f);
+		var tip = new Vector3(0, 1.575f, 0.212f);
+		_m.Poly("pale", gold, new Vector3(1, 0.4f, 1), br, bt, tip);
+		_m.Poly("pale", gold, new Vector3(-1, 0.4f, 1), bl, tip, bt);
+		_m.Poly("pale", gold.Darkened(0.35f), new Vector3(0, -1, 0.2f), bl, br, tip);
 	}
 
 	// ================================================================== garment details
 
-	/** The front surface of the trunk at (x, y): for laying strips flush. */
+	/** The front surface of the clothes at (x, y), whichever loft stands out there: for laying details flush. */
 	float FrontZ(float x, float y)
 	{
-		var r = _trunk;
-		var i = 0;
-		while (i < r.Length - 2 && y > r[i + 1].C.Y) i++;
-		var t = Math.Clamp((y - r[i].C.Y) / (r[i + 1].C.Y - r[i].C.Y), 0f, 1f);
-		return Mathf.Lerp(RingZ(r[i], x), RingZ(r[i + 1], x), t);
+		var best = float.NegativeInfinity;
+		foreach (var (r, seg, phase) in _front)
+		{
+			if (y < r[0].C.Y - 0.001f || y > r[^1].C.Y + 0.001f) continue;
+			var i = 0;
+			while (i < r.Length - 2 && y > r[i + 1].C.Y) i++;
+			var t = Math.Clamp((y - r[i].C.Y) / (r[i + 1].C.Y - r[i].C.Y), 0f, 1f);
+			best = MathF.Max(best, Mathf.Lerp(RingZ(r[i], x, seg, phase), RingZ(r[i + 1], x, seg, phase), t));
+		}
+		return float.IsNegativeInfinity(best) ? 0.1f : best;
 	}
 
-	static float RingZ(in Ring ring, float x)
+	static float RingZ(in Ring ring, float x, int seg, float phase)
 	{
-		const int seg = 8;
-		var best = ring.C.Z;
 		for (var j = 0; j < seg; j++)
 		{
-			var a0 = Eighth + Mathf.Tau * j / seg;
-			var a1 = Eighth + Mathf.Tau * (j + 1) / seg;
+			var a0 = phase + Mathf.Tau * j / seg;
+			var a1 = phase + Mathf.Tau * (j + 1) / seg;
+			if (MathF.Cos((a0 + a1) / 2) <= 0) continue;
 			var p0 = BodyMesh.At(ring, a0);
 			var p1 = BodyMesh.At(ring, a1);
-			if (MathF.Cos((a0 + a1) / 2) <= 0) continue;
 			var lo = MathF.Min(p0.X, p1.X);
 			var hi = MathF.Max(p0.X, p1.X);
 			if (x < lo || x > hi || hi - lo < 1e-6f) continue;
-			var u = (x - p0.X) / (p1.X - p0.X);
-			return Mathf.Lerp(p0.Z, p1.Z, u);
+			return Mathf.Lerp(p0.Z, p1.Z, (x - p0.X) / (p1.X - p0.X));
 		}
-		return best;
+		return ring.C.Z;
 	}
 
-	/** A strip on the trunk's front, row by row: (height, left x, right x). */
+	/** A strip on the front of the clothes, row by row: (height, left x, right x). */
 	void Strip(string mat, Color col, (float Y, float X0, float X1)[] rows, float off)
 	{
 		_m.Binder = Body.Trunk;
@@ -788,10 +884,10 @@ public sealed class Tailor
 		}
 	}
 
-	/** Lapels: two raised flaps along the V, so the post pass gives them a lit edge. */
+	/** Lapels: two flaps along the V, a shade lighter than the jacket. */
 	void Lapels(Color c, float bottom, bool wide = false)
 	{
-		var w = wide ? 0.05f : 0.032f;
+		var w = wide ? 0.05f : 0.034f;
 		foreach (var s in new[] { 1f, -1f })
 		{
 			(float, float, float)[] rows = s > 0
@@ -801,39 +897,62 @@ public sealed class Tailor
 		}
 	}
 
+	/** Shirt collar points either side of the neck. */
+	void CollarPoints(Color c)
+	{
+		foreach (var s in new[] { 1f, -1f })
+			Strip("cloth", c, s > 0 ? [(1.39f, 0.008f, 0.02f), (1.45f, 0.022f, 0.068f)] : [(1.39f, -0.02f, -0.008f), (1.45f, -0.068f, -0.022f)], 0.009f);
+	}
+
+	/** A chest pocket with its flap, a darker patch two pixels square. */
+	void Pocket(float x, float y, Color c) =>
+		Strip("cloth", c, [(y - 0.03f, x - 0.026f, x + 0.026f), (y + 0.022f, x - 0.028f, x + 0.028f)], 0.006f);
+
 	/** A vertical row (or two) of buttons down the front. */
-	void Buttons(Color c, float y0, float y1, int n, float apart, float at = 0)
+	void Buttons(string key, Color c, float y0, float y1, int n, float apart, float at = 0)
 	{
 		for (var i = 0; i < n; i++)
 		{
 			var y = n == 1 ? y0 : Mathf.Lerp(y0, y1, i / (float)(n - 1));
 			foreach (var x in apart > 0 ? new[] { at - apart / 2, at + apart / 2 } : new[] { at })
-				Strip("cloth", c, [(y - 0.008f, x - 0.008f, x + 0.008f), (y + 0.008f, x - 0.008f, x + 0.008f)], 0.007f);
+				Strip(key, c, [(y - 0.009f, x - 0.009f, x + 0.009f), (y + 0.009f, x - 0.009f, x + 0.009f)], 0.008f);
 		}
 	}
 
-	/** A band around the waist (belts). */
-	void Band(Color c, float y0, float y1, float grow)
+	/** A belt round the waist, standing proud of whatever is there, with its buckle. */
+	void Belt(Color c, float y0, float y1, Color buckle, string key = "trim", float grow = 0.008f)
 	{
-		var lo = FindTrunk(y0);
-		var hi = FindTrunk(y1);
-		_m.Loft("gloss", [new(new(0, y0, lo.C.Z), lo.Rx + grow, lo.Rz + grow, c), new(new(0, y1, hi.C.Z), hi.Rx + grow, hi.Rz + grow, c.Lightened(0.06f))], 8, phase: Eighth);
+		_m.Binder = Body.Trunk;
+		var lo = Girth(y0);
+		var hi = Girth(y1);
+		_m.Loft(key, [new(new(0, y0, lo.C.Z), lo.Rx + grow, lo.Rz + grow, c), new(new(0, y1, hi.C.Z), hi.Rx + grow, hi.Rz + grow, c)], 8, phase: Eighth);
+		var z = MathF.Max(lo.C.Z + lo.Rz, hi.C.Z + hi.Rz) + grow + 0.008f;
+		var ym = (y0 + y1) / 2;
+		var h = (y1 - y0) * 0.42f;
+		_m.Poly("trim", buckle, Vector3.Back, new(-0.022f, ym - h, z), new(0.022f, ym - h, z), new(0.022f, ym + h, z), new(-0.022f, ym + h, z));
 	}
 
-	Ring FindTrunk(float y)
+	/** The widest of the clothes' rings at a height. */
+	Ring Girth(float y)
 	{
-		var r = _trunk;
-		var i = 0;
-		while (i < r.Length - 2 && y > r[i + 1].C.Y) i++;
-		var t = Math.Clamp((y - r[i].C.Y) / (r[i + 1].C.Y - r[i].C.Y), 0f, 1f);
-		return new Ring(r[i].C.Lerp(r[i + 1].C, t), Mathf.Lerp(r[i].Rx, r[i + 1].Rx, t), Mathf.Lerp(r[i].Rz, r[i + 1].Rz, t), default);
+		var best = new Ring(new Vector3(0, y, 0), 0, 0, default);
+		foreach (var (r, _, _) in _front)
+		{
+			if (y < r[0].C.Y - 0.02f || y > r[^1].C.Y + 0.02f) continue;
+			var i = 0;
+			while (i < r.Length - 2 && y > r[i + 1].C.Y) i++;
+			var t = Math.Clamp((y - r[i].C.Y) / (r[i + 1].C.Y - r[i].C.Y), 0f, 1f);
+			var ring = new Ring(r[i].C.Lerp(r[i + 1].C, t), Mathf.Lerp(r[i].Rx, r[i + 1].Rx, t), Mathf.Lerp(r[i].Rz, r[i + 1].Rz, t), default);
+			if (ring.Rx > best.Rx) best = ring;
+		}
+		return best;
 	}
 
 	/** A close collar around the neck (roll necks, mandarin collars, uniform collars). */
-	void Collar(Color c, float r, float top)
+	void Collar(Color c, float r, float top, string key = "cloth")
 	{
 		_m.Binder = p => p.Y < 1.47f ? Body.Rigid(Bone.Chest) : new Bind((int)Bone.Chest, (int)Bone.Neck, 0.6f);
-		_m.Loft("cloth", [new(new(0, 1.43f, -0.014f), r + 0.012f, r + 0.008f, c), new(new(0, top, -0.01f), r, r - 0.002f, c.Lightened(0.06f))], 8, capTop: false);
+		_m.Loft(key, [new(new(0, 1.43f, -0.014f), r + 0.012f, r + 0.008f, c), new(new(0, top, -0.01f), r, r - 0.002f, c)], 8, capTop: false);
 	}
 
 	/** Ellis's collar, turned up and flared: the noir silhouette. */
@@ -843,16 +962,16 @@ public sealed class Tailor
 		_m.Loft("cloth",
 		[
 			new(new(0, 1.425f, -0.02f), 0.115f, 0.092f, c),
-			new(new(0, 1.6f, -0.03f), 0.112f, 0.098f, c.Lightened(0.1f), -0.08f),
-		], 7, arc0: 0.62f, arc1: Mathf.Tau - 0.62f, lining: c.Darkened(0.4f));
+			new(new(0, 1.6f, -0.03f), 0.112f, 0.098f, c, -0.08f),
+		], 7, arc0: 0.62f, arc1: Mathf.Tau - 0.62f, lining: Deep);
 	}
 
-	/** A staff lanyard and badge. */
+	/** A staff lanyard and its white card. */
 	void Lanyard()
 	{
-		var strap = _accent.Darkened(0.2f);
-		Strip("cloth", strap, [(1.2f, 0.022f, 0.032f), (1.43f, 0.045f, 0.055f)], 0.007f);
-		Strip("cloth", strap, [(1.2f, -0.032f, -0.022f), (1.43f, -0.055f, -0.045f)], 0.007f);
-		Strip("cloth", new Color(0.93f, 0.93f, 0.95f), [(1.13f, -0.026f, 0.026f), (1.2f, -0.026f, 0.026f)], 0.01f);
+		var strap = _accent.Darkened(0.15f);
+		Strip("trim", strap, [(1.2f, 0.022f, 0.034f), (1.43f, 0.045f, 0.057f)], 0.008f);
+		Strip("trim", strap, [(1.2f, -0.034f, -0.022f), (1.43f, -0.057f, -0.045f)], 0.008f);
+		Strip("trim", White, [(1.12f, -0.028f, 0.028f), (1.2f, -0.028f, 0.028f)], 0.011f);
 	}
 }

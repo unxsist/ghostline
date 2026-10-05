@@ -114,12 +114,13 @@ public sealed class BodyMesh
 			var mid = (c[a] + c[b] + c[cc] + c[d]) / 4;
 			Poly(mat, k, mid - centre, c[a], c[b], c[cc], c[d]);
 		}
-		Face(4, 5, 6, 7, top ?? col.Lightened(0.06f));
-		if (bottom) Face(0, 3, 2, 1, col.Darkened(0.3f));
+		// Flat colour: the person shader's three tones do the shading.
+		Face(4, 5, 6, 7, top ?? col);
+		if (bottom) Face(0, 3, 2, 1, col);
 		Face(0, 1, 5, 4, col);
-		Face(1, 2, 6, 5, col.Darkened(0.04f));
+		Face(1, 2, 6, 5, col);
 		Face(2, 3, 7, 6, col);
-		Face(3, 0, 4, 7, col.Darkened(0.04f));
+		Face(3, 0, 4, 7, col);
 	}
 
 	/** An axis-aligned block. */
@@ -260,7 +261,7 @@ public sealed class BodyMesh
 			var centre = Vector3.Zero;
 			foreach (var p in pts) centre += p;
 			centre /= cols;
-			var col = dir.Y > 0 ? rings[i].Col.Lightened(0.04f) : rings[i].Col.Darkened(0.2f);
+			var col = rings[i].Col;
 			for (var j = 0; j < (closed ? cols : cols - 1); j++)
 			{
 				var a = pts[j];
@@ -285,14 +286,32 @@ public sealed class BodyMesh
 		}
 	}
 
-	/** Commit into an ArrayMesh with bones and weights; `material` maps each key to its material. */
+	/**
+	 * Commit into an ArrayMesh with bones and weights; `material` maps each key to its material, and
+	 * keys that map to the same material share one surface (one draw).
+	 */
 	public ArrayMesh Commit(Func<string, Material> material)
 	{
 		var mesh = new ArrayMesh();
+		var groups = new List<(Material M, Surface S)>();
 		foreach (var key in _order)
 		{
-			var s = _surfaces[key];
-			if (s.I.Count == 0) continue;
+			var k = _surfaces[key];
+			if (k.I.Count == 0) continue;
+			var m = material(key);
+			var at = groups.FindIndex(g => g.M == m);
+			if (at < 0)
+			{
+				groups.Add((m, k));
+				continue;
+			}
+			var into = groups[at].S;
+			var o = into.P.Count;
+			into.P.AddRange(k.P); into.N.AddRange(k.N); into.C.AddRange(k.C); into.B.AddRange(k.B); into.W.AddRange(k.W);
+			foreach (var i in k.I) into.I.Add(i + o);
+		}
+		foreach (var (m, s) in groups)
+		{
 			var arrays = new Godot.Collections.Array();
 			arrays.Resize((int)Mesh.ArrayType.Max);
 			arrays[(int)Mesh.ArrayType.Vertex] = s.P.ToArray();
@@ -302,7 +321,7 @@ public sealed class BodyMesh
 			arrays[(int)Mesh.ArrayType.Weights] = s.W.ToArray();
 			arrays[(int)Mesh.ArrayType.Index] = s.I.ToArray();
 			mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-			mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material(key));
+			mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, m);
 		}
 		return mesh;
 	}
