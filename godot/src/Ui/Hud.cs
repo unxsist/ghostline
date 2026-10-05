@@ -71,18 +71,26 @@ public partial class Hud : CanvasLayer
 		_status = new StatusPanel { Position = new Vector2(8, 8) };
 		_world.AddChild(_status);
 
-		_objective = new VBoxContainer { Position = new Vector2(8, 68), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
-		_objective.AddThemeConstantOverride("separation", 2);
+		// Under the clock, clear of its LOCKDOWN tag, on a dark plate so it reads over anything.
+		_objective = new PanelContainer { Position = new Vector2(8, 80), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+		_objective.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+		{
+			BgColor = new Color(0.008f, 0.014f, 0.024f, 0.8f), ContentMarginLeft = 5, ContentMarginRight = 5, ContentMarginTop = 3, ContentMarginBottom = 4,
+			BorderWidthLeft = 1, BorderColor = Skin.A(Skin.Amber, 0.8f),
+		});
+		var lines = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+		lines.AddThemeConstantOverride("separation", 2);
+		_objective.AddChild(lines);
 		var head = Text("OBJECTIVE", 10, Skin.Amber);
 		head.AddThemeFontOverride("font", PixelFont.Micro);
-		_objective.AddChild(head);
+		lines.AddChild(head);
 		_objectiveText = Text("", 12, Skin.Ink);
 		_objectiveText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		_objectiveText.CustomMinimumSize = new Vector2(132, 0);
 		_objectiveText.AddThemeColorOverride("font_shadow_color", Skin.Shadow);
 		_objectiveText.AddThemeConstantOverride("shadow_offset_x", 1);
 		_objectiveText.AddThemeConstantOverride("shadow_offset_y", 1);
-		_objective.AddChild(_objectiveText);
+		lines.AddChild(_objectiveText);
 		_world.AddChild(_objective);
 
 		_comms = new CommsPanel { Visible = false };
@@ -197,6 +205,12 @@ public partial class Hud : CanvasLayer
 				continue;
 			}
 			var p = CanvasToUi(view.ScreenOfAgent(a));
+			// Someone off screen says nothing here (your own host is always heard, pinned to the edge).
+			if (!b.Host && !new Rect2(Vector2.Zero, _root.Size).Grow(-8).HasPoint(p))
+			{
+				b.Modulate = Colors.Transparent;
+				continue;
+			}
 			var pos = new Vector2(MathF.Round(p.X - b.Size.X / 2), MathF.Round(p.Y - b.Size.Y - 4));
 			pos.X = Math.Clamp(pos.X, 4, Math.Max(4, _root.Size.X - b.Size.X - 4));
 			pos.Y = Math.Clamp(pos.Y, 4, Math.Max(4, _root.Size.Y - b.Size.Y - 8));
@@ -260,7 +274,7 @@ public partial class Hud : CanvasLayer
 		_objective.Visible = s != "";
 	}
 
-	VBoxContainer _objective = null!;
+	PanelContainer _objective = null!;
 	Label _objectiveText = null!;
 
 	public void Bubble(int agent, string text, Color col)

@@ -778,6 +778,7 @@ public partial class BubbleItem : Painted
 	readonly List<string> _lines;
 	readonly Color _col;
 	readonly bool _host;
+	public bool Host => _host;
 
 	public BubbleItem(int agent, string text, Color col, bool host)
 	{
