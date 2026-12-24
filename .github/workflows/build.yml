@@ -81,14 +81,17 @@ jobs:
           scripts/export.sh "$GODOT"
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true   # the release below holds the same files
         with:
           name: GHOSTLINE-macos
           path: build/dist/GHOSTLINE-macos.zip
       - uses: actions/upload-artifact@v4
+        continue-on-error: true   # the release below holds the same files
         with:
           name: GHOSTLINE-windows
           path: build/dist/GHOSTLINE-windows.zip
       - uses: actions/upload-artifact@v4
+        continue-on-error: true   # the release below holds the same files
         with:
           name: GHOSTLINE-linux
           path: build/dist/GHOSTLINE-linux.zip
