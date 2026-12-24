@@ -97,9 +97,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha=$(git rev-parse --short HEAD)
-          notes="Build ${sha} ($(date -u +'%Y-%m-%d %H:%M UTC')): $(git log -1 --pretty=%s)
+          notes="The newest build of the main branch.
 
           macOS: unzip, then run \`xattr -cr GHOSTLINE.app\` once in Terminal (the app is ad-hoc signed, not notarised), then open it."
           gh release delete latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create latest build/dist/*.zip --prerelease --title "GHOSTLINE latest (${sha})" --notes "$notes" --target "$GITHUB_SHA"
+          gh release create latest build/dist/*.zip --prerelease --title "GHOSTLINE latest" --notes "$notes" --target "$GITHUB_SHA"

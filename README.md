@@ -2,13 +2,16 @@
 
 *You have no body. You have until dawn.*
 
+![The lobby of Floor 99, a minute after you were shot](docs/img/lobby.png)
+
 A top-down pixel-art immersive sim. You're an augmented agent sent into a vertical arcology to kill
 a waking AI before dawn. At 22:03 you're shot dead, every loop. The AI catches your mind in the
 implant mesh, and until 05:00 you hop between the arcology's residents and machines to find out who
 betrayed you. Then the AI wakes, and the night starts over. Only you and the AI remember.
 
-A love letter to Deus Ex, with Dungeon Keeper's possession, Black & White's learning creature and
-Medal of Honor's set pieces. Godot 4.7 (.NET), everything made in code: art, sound, words.
+Inspired by the PC games of around 2000: the many routes of Deus Ex, the possession of Dungeon Keeper, the
+learning creature of Black & White and the set pieces of Medal of Honor. Godot 4.7 (.NET). There are no
+picture, sound or font files: everything you see and hear is made in code.
 
 **The look:** painted isometric pixel art, in the tradition of Syndicate and Crusader with Hotline
 Miami's readability. The arcology is real 3D, built in code from the same map the sim walks on, seen
@@ -16,6 +19,47 @@ in true 2:1 isometric like a dollhouse (the walls in front of each room cut away
 colour with the light painted on, every silhouette outlined. Each area has its own colour, each role
 its own uniform: guards red, staff blue, executives white. When you aim a hop the world drops into
 the implant mesh: dark, edges in cyan, every mind a node.
+
+## What it is trying to be
+
+One arcology you replay night after night. Everybody in it has a schedule, a job and a secret, and you use
+them: walk as the receptionist to be let through, as a guard to carry a gun. Nothing you own gets stronger;
+only what you know carries over, and the AI learns from how you treat people. The full plan is a tower of
+about ten floors with some forty people. The design is in [docs/DESIGN.md](docs/DESIGN.md), with the
+decisions and why they were made.
+
+## How it grew
+
+**4 October 2026: a night that repeats.** First the simulation, without pictures: schedules, possession,
+suspicion, the loop. Then a flat 2D view with sprites drawn in code.
+
+**5 October: real 3D, drawn as pixels.** The sprites looked generic, so the floor was rebuilt as low-poly 3D
+and rendered at a low resolution, with modern light.
+
+![Dark 3D pixel art, seen from above](docs/img/3d-pixels.png)
+
+**5 October: people and sound.** Skinned figures with an animation rig in code, and a score that follows the
+alert, synthesised when the game starts.
+
+**5 October: sharp, fast and loud.** The first build was blurry, slow and unclear. The camera went straight,
+light came in hard steps, hosts got faster, and there was shooting, with a second of slow time to jump out of
+a dying body.
+
+![The straight-on camera with banded light](docs/img/straight.png)
+
+**5 October: painted isometric.** Still hard to read. After trying three styles side by side it became what
+it is now: flat colour, light painted on, a colour for each area and each role.
+
+![The security room in the painted look](docs/img/security.png)
+
+## What works, and what doesn't yet
+
+Works: Floor 99 with fifteen people and their nights, hopping, cameras and terminals, guards who fight, the
+case board, and several routes to the footage of your own death. Tests play those routes from start to
+finish, and the game can play its own demo.
+
+Not there yet: the other floors, the gala and the blackout, drones and turrets, and the endings. It is an
+early demo, last worked on in October 2026.
 
 ## Play the latest build
 
@@ -57,3 +101,10 @@ godot/    the Godot project (C#): src/Look (the painted look, the stage, props a
           src/View (the pixel viewport, camera, marks), src/Game (session, input, sound), src/Ui
 scripts/  check, export, content sync
 ```
+
+## Credits and licence
+
+Everything in this repository was made for this game. It is built with [Godot](https://godotengine.org) and
+.NET. No licence chosen yet: all rights reserved.
+
+The history was tidied before publishing: times and working notes were left out.
